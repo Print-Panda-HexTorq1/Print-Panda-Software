@@ -215,6 +215,41 @@ function getJobPaymentMessage(job) {
   return "";
 }
 
+function formatDateTime(value) {
+  if (!value) {
+    return "-";
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "-";
+  }
+  return date.toLocaleString();
+}
+
+function getPaymentVerificationDetails(job) {
+  const mode = String(job?.payment_verification_mode || "").toLowerCase();
+  const provider = String(job?.payment_provider || "upi");
+  const verifiedAt = job?.payment_verified_at || "";
+  const verifier = String(job?.payment_verified_by_username || "").trim();
+  const hasPaymentSignal = Boolean(verifiedAt || mode || String(job?.status || "") !== "payment_pending");
+  if (!hasPaymentSignal) {
+    return null;
+  }
+  const label = mode === "auto"
+    ? "Auto verified"
+    : mode === "manual"
+    ? "Manual verified"
+    : provider === "pay_panda" && verifiedAt
+    ? "Auto verified"
+    : "Manual verification pending";
+  return {
+    label,
+    provider: provider === "pay_panda" ? "Pay-Panda" : "UPI",
+    verifiedAt,
+    verifier: verifier || (mode === "auto" ? "Pay-Panda" : "-")
+  };
+}
+
 function localFilePathToAudioUrl(filePath) {
   const normalized = String(filePath || "").trim().replace(/\\/g, "/");
   return normalized ? `file:///${encodeURI(normalized)}` : "";
@@ -352,6 +387,7 @@ function JobCard({ job, connectedPrinterName, preview, previewContent, previewLo
   const isLocked = ["printing", "printed"].includes(job.status);
   const collapsedActionLabel = actionLabel;
   const paymentMessage = getJobPaymentMessage(job);
+  const paymentDetails = getPaymentVerificationDetails(job);
 
   useEffect(() => {
     if (!expanded || !preview?.exists || previewContent || previewLoading || !onLoadPreviewContent) {
@@ -377,6 +413,11 @@ function JobCard({ job, connectedPrinterName, preview, previewContent, previewLo
           <p className="break-words text-xs text-slate/65">{job.customer_name || "Guest"}</p>
           {paymentMessage && (
             <p className="mt-2 rounded-lg bg-mist px-3 py-2 text-xs font-semibold text-slate">{paymentMessage}</p>
+          )}
+          {paymentDetails && (
+            <p className="mt-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate ring-1 ring-slate/10">
+              {paymentDetails.label} • {paymentDetails.provider} • {formatDateTime(paymentDetails.verifiedAt)}
+            </p>
           )}
         </div>
 
@@ -463,6 +504,20 @@ function JobCard({ job, connectedPrinterName, preview, previewContent, previewLo
             <div className="rounded-xl bg-slate/5 px-3 py-2 text-xs font-semibold text-slate">Rs {job.total_price}</div>
           </div>
 
+          {paymentDetails && (
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <div className="rounded-xl bg-lime/20 px-3 py-2 text-xs font-semibold text-slate">
+                Verification: {paymentDetails.label}
+              </div>
+              <div className="rounded-xl bg-slate/5 px-3 py-2 text-xs text-slate/75">
+                Payment Time: {formatDateTime(paymentDetails.verifiedAt)}
+              </div>
+              <div className="rounded-xl bg-slate/5 px-3 py-2 text-xs text-slate/75">
+                Verified By: {paymentDetails.verifier}
+              </div>
+            </div>
+          )}
+
           <div className="mt-2 rounded-xl bg-slate/5 px-3 py-2 text-xs text-slate/75">
             Pages to print: {job.page_selection} • Paper: {job.paper_size} • Duplex: {Number(job.duplex) ? "Yes" : "No"}
           </div>
@@ -541,6 +596,8 @@ function DesktopAnalyticsPage({ analytics, range, onRangeChange }) {
                   <th className="px-2 py-2">Unit Price</th>
                   <th className="px-2 py-2">Cost Formula</th>
                   <th className="px-2 py-2">Revenue</th>
+                  <th className="px-2 py-2">Payment</th>
+                  <th className="px-2 py-2">Payment Time</th>
                   <th className="px-2 py-2">Status</th>
                   <th className="px-2 py-2">Time</th>
                 </tr>
@@ -566,13 +623,22 @@ function DesktopAnalyticsPage({ analytics, range, onRangeChange }) {
                       Rs {Number(log.unit_price || 0)} x {Number(log.selected_pages_per_copy || 0)} x {Number(log.copies || 1)}
                     </td>
                     <td className="px-2 py-2 font-semibold">Rs {Number(log.total_price || 0)}</td>
+                    <td className="px-2 py-2">
+                      {String(log.payment_verification_mode || "").toLowerCase() === "auto"
+                        ? "Auto verified"
+                        : String(log.payment_verification_mode || "").toLowerCase() === "manual"
+                        ? "Manual verified"
+                        : "-"}
+                      {log.payment_verified_by_username ? ` (${log.payment_verified_by_username})` : ""}
+                    </td>
+                    <td className="px-2 py-2">{formatDateTime(log.payment_verified_at)}</td>
                     <td className="px-2 py-2">{String(log.status || "").replace(/_/g, " ")}</td>
                     <td className="px-2 py-2">{log.updated_at ? new Date(log.updated_at).toLocaleString() : "-"}</td>
                   </tr>
                 ))}
                 {!logs.length && (
                   <tr>
-                    <td className="px-2 py-3 text-slate/45" colSpan={12}>No log records yet.</td>
+                    <td className="px-2 py-3 text-slate/45" colSpan={14}>No log records yet.</td>
                   </tr>
                 )}
               </tbody>
