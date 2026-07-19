@@ -658,19 +658,21 @@ function QueueSection({ title, sectionKey, expanded, onToggleSection, items, vis
         <div className="flex items-center gap-2">
           {showOlderToggle && (
             <button
-              className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+              className="flex h-8 min-w-8 items-center justify-center rounded-lg bg-white px-2 text-xs font-semibold text-slate ring-1 ring-slate/15"
               onClick={() => onToggleOlder?.(sectionKey)}
+              title={olderExpanded ? "Hide older jobs" : `Show older jobs (${olderCount})`}
               type="button"
             >
-              {olderExpanded ? "Hide Older" : `Show Older (${olderCount})`}
+              {olderExpanded ? "▴" : `▾ ${olderCount}`}
             </button>
           )}
           <button
-            className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-semibold text-slate ring-1 ring-slate/15"
             onClick={() => onToggleSection(sectionKey)}
+            title={expanded ? "Collapse jobs" : "Expand jobs"}
             type="button"
           >
-            {expanded ? "Collapse All" : "Expand All"}
+            {expanded ? "▴" : "▾"}
           </button>
           <span className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-slate ring-1 ring-slate/10">{items.length}</span>
         </div>
@@ -1744,17 +1746,19 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setAllPanelsExpanded(true)}
-              className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-sm font-semibold text-white hover:bg-white/20"
+              title="Expand all panels"
               type="button"
             >
-              Expand All
+              ▾▾
             </button>
             <button
               onClick={() => setAllPanelsExpanded(false)}
-              className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-sm font-semibold text-white hover:bg-white/20"
+              title="Collapse all panels"
               type="button"
             >
-              Collapse All
+              ▴▴
             </button>
             <button
               onClick={() => { setActiveTab("analytics"); refreshAnalytics(); }}
@@ -1789,11 +1793,12 @@ export default function App() {
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-display text-xl">Search</h3>
           <button
-            className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-semibold text-slate ring-1 ring-slate/15"
             onClick={() => togglePanelExpanded("search")}
+            title={panelExpanded.search ? "Collapse search" : "Expand search"}
             type="button"
           >
-            {panelExpanded.search ? "Collapse" : "Expand"}
+            {panelExpanded.search ? "▴" : "▾"}
           </button>
         </div>
         {panelExpanded.search && (
@@ -1822,11 +1827,12 @@ export default function App() {
             <p className="mt-1 text-sm text-slate/70">Payment, pricing, alarm, and printer routing settings.</p>
           </div>
           <button
-            className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-semibold text-slate ring-1 ring-slate/15"
             onClick={() => togglePanelExpanded("printerMapping")}
+            title={panelExpanded.printerMapping ? "Collapse printer mapping" : "Expand printer mapping"}
             type="button"
           >
-            {panelExpanded.printerMapping ? "Collapse" : "Expand"}
+            {panelExpanded.printerMapping ? "▴" : "▾"}
           </button>
         </div>
         {panelExpanded.printerMapping && (
@@ -2124,11 +2130,12 @@ export default function App() {
             </div>
           </div>
           <button
-            className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-semibold text-slate ring-1 ring-slate/15"
             onClick={() => togglePanelExpanded("liveHealth")}
+            title={panelExpanded.liveHealth ? "Collapse live health" : "Expand live health"}
             type="button"
           >
-            {panelExpanded.liveHealth ? "Collapse" : "Expand"}
+            {panelExpanded.liveHealth ? "▴" : "▾"}
           </button>
         </div>
         {panelExpanded.liveHealth && (
@@ -2239,11 +2246,12 @@ export default function App() {
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-display text-xl">Queue Summary</h3>
           <button
-            className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-semibold text-slate ring-1 ring-slate/15"
             onClick={() => togglePanelExpanded("stats")}
+            title={panelExpanded.stats ? "Collapse summary" : "Expand summary"}
             type="button"
           >
-            {panelExpanded.stats ? "Collapse" : "Expand"}
+            {panelExpanded.stats ? "▴" : "▾"}
           </button>
         </div>
         {panelExpanded.stats && (
@@ -2263,25 +2271,28 @@ export default function App() {
           <h3 className="font-display text-xl">Queue Sections</h3>
           <div className="flex flex-wrap gap-2">
             <button
-              className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-semibold text-slate ring-1 ring-slate/15"
               onClick={() => setAllQueueCardsExpanded(true)}
+              title="Expand all job cards"
               type="button"
             >
-              Expand Jobs
+              ▾▾
             </button>
             <button
-              className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-semibold text-slate ring-1 ring-slate/15"
               onClick={() => setAllQueueCardsExpanded(false)}
+              title="Collapse all job cards"
               type="button"
             >
-              Collapse Jobs
+              ▴▴
             </button>
             <button
-              className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-semibold text-slate ring-1 ring-slate/15"
               onClick={() => togglePanelExpanded("queueList")}
+              title={panelExpanded.queueList ? "Collapse queue sections" : "Expand queue sections"}
               type="button"
             >
-              {panelExpanded.queueList ? "Collapse" : "Expand"}
+              {panelExpanded.queueList ? "▴" : "▾"}
             </button>
           </div>
         </div>
