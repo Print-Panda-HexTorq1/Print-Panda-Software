@@ -544,6 +544,12 @@ function JobCard({ job, connectedPrinterName, preview, previewContent, previewLo
 
 function DesktopAnalyticsPage({ analytics, range, onRangeChange }) {
   const logs = analytics?.recentLogs || [];
+  const getLogPages = (log) => {
+    const copies = Math.max(1, Number(log.copies || 1));
+    const selectedPagesPerCopy = Number(log.selected_pages_per_copy || 0) || countSelectedPages(log.page_selection || "all", Number(log.page_count || 1));
+    const effectivePages = Number(log.effective_pages || 0) || Math.max(1, selectedPagesPerCopy * copies);
+    return { copies, selectedPagesPerCopy, effectivePages };
+  };
   return (
     <div className="min-h-screen bg-mist p-6">
       <div className="mx-auto max-w-6xl space-y-4">
@@ -603,39 +609,43 @@ function DesktopAnalyticsPage({ analytics, range, onRangeChange }) {
                 </tr>
               </thead>
               <tbody>
-                {logs.map((log) => (
-                  <tr key={log.id} className="border-b border-slate/5">
-                    <td className="px-2 py-2 font-mono">{formatQueueTokenDisplay(log.queue_token, log.id)}</td>
-                    <td className="px-2 py-2">{`${log.shop_name || "-"} (${log.printed_by_user_id ? `#${log.printed_by_user_id}` : "-"})`}</td>
-                    <td className="px-2 py-2 font-mono">{log.client_uid || "-"}</td>
-                    <td className="px-2 py-2 font-mono">{log.printed_by_username || "-"}</td>
-                    <td className="px-2 py-2">{String(log.color_mode || "bw").toUpperCase()}</td>
-                    <td className="px-2 py-2">
-                      <div className="font-mono">{Number(log.effective_pages || 0)}</div>
-                      <div className="text-[10px] text-slate/55">
-                        {Number(log.selected_pages_per_copy || 0)} x {Number(log.copies || 1)}
-                        {` (${String(log.page_selection || "all")})`}
-                      </div>
-                    </td>
-                    <td className="px-2 py-2">{Number(log.copies || 1)}</td>
-                    <td className="px-2 py-2 font-mono">Rs {Number(log.unit_price || 0)}</td>
-                    <td className="px-2 py-2 text-[11px] text-slate/70">
-                      Rs {Number(log.unit_price || 0)} x {Number(log.selected_pages_per_copy || 0)} x {Number(log.copies || 1)}
-                    </td>
-                    <td className="px-2 py-2 font-semibold">Rs {Number(log.total_price || 0)}</td>
-                    <td className="px-2 py-2">
-                      {String(log.payment_verification_mode || "").toLowerCase() === "auto"
-                        ? "Auto verified"
-                        : String(log.payment_verification_mode || "").toLowerCase() === "manual"
-                        ? "Manual verified"
-                        : "-"}
-                      {log.payment_verified_by_username ? ` (${log.payment_verified_by_username})` : ""}
-                    </td>
-                    <td className="px-2 py-2">{formatDateTime(log.payment_verified_at)}</td>
-                    <td className="px-2 py-2">{String(log.status || "").replace(/_/g, " ")}</td>
-                    <td className="px-2 py-2">{log.updated_at ? new Date(log.updated_at).toLocaleString() : "-"}</td>
-                  </tr>
-                ))}
+                {logs.map((log) => {
+                  const { copies, selectedPagesPerCopy, effectivePages } = getLogPages(log);
+                  const unitPrice = Number(log.unit_price || 0);
+                  return (
+                    <tr key={log.id} className="border-b border-slate/5">
+                      <td className="px-2 py-2 font-mono">{formatQueueTokenDisplay(log.queue_token, log.id)}</td>
+                      <td className="px-2 py-2">{`${log.shop_name || "-"} (${log.printed_by_user_id ? `#${log.printed_by_user_id}` : "-"})`}</td>
+                      <td className="px-2 py-2 font-mono">{log.client_uid || "-"}</td>
+                      <td className="px-2 py-2 font-mono">{log.printed_by_username || "-"}</td>
+                      <td className="px-2 py-2">{String(log.color_mode || "bw").toUpperCase()}</td>
+                      <td className="px-2 py-2">
+                        <div className="font-mono">{effectivePages}</div>
+                        <div className="text-[10px] text-slate/55">
+                          {selectedPagesPerCopy} x {copies}
+                          {` (${String(log.page_selection || "all")})`}
+                        </div>
+                      </td>
+                      <td className="px-2 py-2">{copies}</td>
+                      <td className="px-2 py-2 font-mono">Rs {unitPrice}</td>
+                      <td className="px-2 py-2 text-[11px] text-slate/70">
+                        Rs {unitPrice} x {selectedPagesPerCopy} x {copies}
+                      </td>
+                      <td className="px-2 py-2 font-semibold">Rs {Number(log.total_price || 0)}</td>
+                      <td className="px-2 py-2">
+                        {String(log.payment_verification_mode || "").toLowerCase() === "auto"
+                          ? "Auto verified"
+                          : String(log.payment_verification_mode || "").toLowerCase() === "manual"
+                          ? "Manual verified"
+                          : "-"}
+                        {log.payment_verified_by_username ? ` (${log.payment_verified_by_username})` : ""}
+                      </td>
+                      <td className="px-2 py-2">{formatDateTime(log.payment_verified_at)}</td>
+                      <td className="px-2 py-2">{String(log.status || "").replace(/_/g, " ")}</td>
+                      <td className="px-2 py-2">{log.updated_at ? new Date(log.updated_at).toLocaleString() : "-"}</td>
+                    </tr>
+                  );
+                })}
                 {!logs.length && (
                   <tr>
                     <td className="px-2 py-3 text-slate/45" colSpan={14}>No log records yet.</td>
