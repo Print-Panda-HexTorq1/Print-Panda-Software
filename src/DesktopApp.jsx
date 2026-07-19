@@ -30,6 +30,14 @@ const DEFAULT_HISTORY_EXPANDED = {
   failedQueue: false
 };
 
+const DEFAULT_PANEL_EXPANDED = {
+  search: true,
+  printerMapping: false,
+  liveHealth: false,
+  stats: true,
+  queueList: true
+};
+
 function formatQueueTokenDisplay(queueToken, jobId) {
   const raw = String(queueToken || "").trim();
   if (!raw) {
@@ -835,6 +843,7 @@ export default function App() {
   const [previewLoadingMap, setPreviewLoadingMap] = useState({});
   const [sectionExpanded, setSectionExpanded] = useState(DEFAULT_SECTION_EXPANDED);
   const [historyExpanded, setHistoryExpanded] = useState(DEFAULT_HISTORY_EXPANDED);
+  const [panelExpanded, setPanelExpanded] = useState(DEFAULT_PANEL_EXPANDED);
   const [draftMap, setDraftMap] = useState({});
   const [savingMap, setSavingMap] = useState({});
   const searchInputRef = useRef(null);
@@ -863,6 +872,7 @@ export default function App() {
     setPreviewLoadingMap({});
     setSectionExpanded(DEFAULT_SECTION_EXPANDED);
     setHistoryExpanded(DEFAULT_HISTORY_EXPANDED);
+    setPanelExpanded(DEFAULT_PANEL_EXPANDED);
     setDraftMap({});
     setSavingMap({});
     setJobActionLoadingMap({});
@@ -1466,6 +1476,31 @@ export default function App() {
     setSectionExpanded((current) => ({ ...current, [sectionKey]: !current[sectionKey] }));
   };
 
+  const togglePanelExpanded = (panelKey) => {
+    setPanelExpanded((current) => ({ ...current, [panelKey]: !current[panelKey] }));
+  };
+
+  const setAllPanelsExpanded = (expanded) => {
+    setPanelExpanded({
+      search: expanded,
+      printerMapping: expanded,
+      liveHealth: expanded,
+      stats: expanded,
+      queueList: expanded
+    });
+  };
+
+  const setAllQueueCardsExpanded = (expanded) => {
+    setSectionExpanded({
+      paymentQueue: expanded,
+      verificationQueue: expanded,
+      approvalQueue: expanded,
+      printQueue: expanded,
+      printedQueue: expanded,
+      failedQueue: expanded
+    });
+  };
+
   const toggleOlderHistory = (sectionKey) => {
     setHistoryExpanded((current) => ({ ...current, [sectionKey]: !current[sectionKey] }));
   };
@@ -1637,6 +1672,20 @@ export default function App() {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
+              onClick={() => setAllPanelsExpanded(true)}
+              className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20"
+              type="button"
+            >
+              Expand All
+            </button>
+            <button
+              onClick={() => setAllPanelsExpanded(false)}
+              className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20"
+              type="button"
+            >
+              Collapse All
+            </button>
+            <button
               onClick={() => { setActiveTab("analytics"); refreshAnalytics(); }}
               className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20"
             >
@@ -1666,26 +1715,52 @@ export default function App() {
       </motion.header>
 
       <section className="mb-5 rounded-2xl border border-slate/10 bg-white/80 p-4 shadow-lg">
-        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <label className="block flex-1 text-sm font-medium text-slate">
-            Search Queue Token / Job / Customer / File
-            <input
-              ref={searchInputRef}
-              className="mt-1 w-full rounded-lg border border-slate/20 px-3 py-2"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Type token like PP-000123"
-            />
-          </label>
-          <button className="rounded-lg bg-mist px-4 py-2 text-sm font-semibold text-slate" onClick={() => setSearchQuery("")} disabled={!searchQuery} type="button">
-            Clear Search
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-display text-xl">Search</h3>
+          <button
+            className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+            onClick={() => togglePanelExpanded("search")}
+            type="button"
+          >
+            {panelExpanded.search ? "Collapse" : "Expand"}
           </button>
         </div>
+        {panelExpanded.search && (
+          <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <label className="block flex-1 text-sm font-medium text-slate">
+              Search Queue Token / Job / Customer / File
+              <input
+                ref={searchInputRef}
+                className="mt-1 w-full rounded-lg border border-slate/20 px-3 py-2"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Type token like PP-000123"
+              />
+            </label>
+            <button className="rounded-lg bg-mist px-4 py-2 text-sm font-semibold text-slate" onClick={() => setSearchQuery("")} disabled={!searchQuery} type="button">
+              Clear Search
+            </button>
+          </div>
+        )}
       </section>
 
       <section className="mb-5 rounded-2xl border border-slate/10 bg-white/80 p-4 shadow-lg">
-        <h3 className="font-display text-xl">Printer Mapping</h3>
-        <p className="mt-1 text-sm text-slate/70">Select multiple printers for B/W and Color pools. Auto-print will distribute ready jobs across available printers.</p>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="font-display text-xl">Printer Mapping</h3>
+            <p className="mt-1 text-sm text-slate/70">Payment, pricing, alarm, and printer routing settings.</p>
+          </div>
+          <button
+            className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+            onClick={() => togglePanelExpanded("printerMapping")}
+            type="button"
+          >
+            {panelExpanded.printerMapping ? "Collapse" : "Expand"}
+          </button>
+        </div>
+        {panelExpanded.printerMapping && (
+          <>
+        <p className="mt-3 text-sm text-slate/70">Select multiple printers for B/W and Color pools. Auto-print will distribute ready jobs across available printers.</p>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <div className="rounded-xl border border-slate/15 bg-white p-3">
             <div className="flex items-start justify-between gap-3">
@@ -1955,16 +2030,29 @@ export default function App() {
             {configOverlay.active ? "Working..." : "Refresh Printers"}
           </button>
         </div>
+          </>
+        )}
       </section>
 
       <section className="mb-5 rounded-2xl border border-slate/10 bg-white/80 p-4 shadow-lg">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="font-display text-xl">Live Allocation & Printer Health</h3>
-          <div className="text-xs text-slate/60">
-            Updated: {livePrinterStatus.generatedAt ? new Date(livePrinterStatus.generatedAt).toLocaleTimeString() : "-"}
+          <div>
+            <h3 className="font-display text-xl">Live Allocation & Printer Health</h3>
+            <div className="mt-1 text-xs text-slate/60">
+              Updated: {livePrinterStatus.generatedAt ? new Date(livePrinterStatus.generatedAt).toLocaleTimeString() : "-"}
+            </div>
           </div>
+          <button
+            className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+            onClick={() => togglePanelExpanded("liveHealth")}
+            type="button"
+          >
+            {panelExpanded.liveHealth ? "Collapse" : "Expand"}
+          </button>
         </div>
-        <p className="mt-1 text-sm text-slate/70">Shows real-time assignment, spooler progress, printer availability, and latest errors for selected printers.</p>
+        {panelExpanded.liveHealth && (
+          <>
+        <p className="mt-3 text-sm text-slate/70">Shows real-time assignment, spooler progress, printer availability, and latest errors for selected printers.</p>
 
         {!selectedPrinterNames.length && (
           <div className="mt-3 rounded-xl bg-slate/5 px-3 py-2 text-xs text-slate/65">
@@ -2062,17 +2150,62 @@ export default function App() {
             {livePrinterStatus.notes.join(" ")}
           </div>
         )}
+          </>
+        )}
       </section>
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        {stats.map((stat) => (
-          <div key={stat.label} className="rounded-xl border border-slate/15 bg-white/75 p-3">
-            <p className="text-xs text-slate/70">{stat.label}</p>
-            <p className="text-2xl font-bold">{stat.value}</p>
+      <section className="mb-5 rounded-2xl border border-slate/10 bg-white/80 p-4 shadow-lg">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-display text-xl">Queue Summary</h3>
+          <button
+            className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+            onClick={() => togglePanelExpanded("stats")}
+            type="button"
+          >
+            {panelExpanded.stats ? "Collapse" : "Expand"}
+          </button>
+        </div>
+        {panelExpanded.stats && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            {stats.map((stat) => (
+              <div key={stat.label} className="rounded-xl border border-slate/15 bg-white/75 p-3">
+                <p className="text-xs text-slate/70">{stat.label}</p>
+                <p className="text-2xl font-bold">{stat.value}</p>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        )}
+      </section>
 
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate/10 bg-white/80 p-4 shadow-lg">
+          <h3 className="font-display text-xl">Queue Sections</h3>
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+              onClick={() => setAllQueueCardsExpanded(true)}
+              type="button"
+            >
+              Expand Jobs
+            </button>
+            <button
+              className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+              onClick={() => setAllQueueCardsExpanded(false)}
+              type="button"
+            >
+              Collapse Jobs
+            </button>
+            <button
+              className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+              onClick={() => togglePanelExpanded("queueList")}
+              type="button"
+            >
+              {panelExpanded.queueList ? "Collapse" : "Expand"}
+            </button>
+          </div>
+        </div>
+
+        {panelExpanded.queueList && (
       <div className="space-y-8">
         <QueueSection title="Printing Queue" sectionKey="printQueue" expanded={Boolean(sectionExpanded.printQueue)} onToggleSection={toggleSectionExpanded} items={filteredQueues.printQueue} connectedPrinterByJobId={connectedPrinterByJobId} previewMap={previewMap} previewContentMap={previewContentMap} previewLoadingMap={previewLoadingMap} onLoadPreviewContent={loadPreviewContent} draftMap={draftMap} savingMap={savingMap} onDraftChange={updateDraft} onSaveSettings={saveJobSettings} onOpenPreview={openPreview} actionLabel="Cancel Print" onAction={deleteJob} showActionCollapsed onDeleteJob={deleteJob} getJobActionBusy={isJobActionBusy} />
         <QueueSection title="Ready for Print" sectionKey="approvalQueue" expanded={Boolean(sectionExpanded.approvalQueue)} onToggleSection={toggleSectionExpanded} items={filteredQueues.approvalQueue} connectedPrinterByJobId={connectedPrinterByJobId} previewMap={previewMap} previewContentMap={previewContentMap} previewLoadingMap={previewLoadingMap} onLoadPreviewContent={loadPreviewContent} draftMap={draftMap} savingMap={savingMap} onDraftChange={updateDraft} onSaveSettings={saveJobSettings} onOpenPreview={openPreview} actionLabel="Force Print" onAction={forcePrint} onDeleteJob={deleteJob} getJobActionBusy={isJobActionBusy} />
@@ -2081,6 +2214,8 @@ export default function App() {
         <QueueSection title="Printed Queue" sectionKey="printedQueue" expanded={Boolean(sectionExpanded.printedQueue)} onToggleSection={toggleSectionExpanded} items={filteredQueues.printedQueue} visibleItems={visiblePrintedQueue} showOlderToggle={filteredQueues.printedQueue.length > 1} olderExpanded={Boolean(historyExpanded.printedQueue)} onToggleOlder={toggleOlderHistory} olderCount={Math.max(0, filteredQueues.printedQueue.length - 1)} connectedPrinterByJobId={connectedPrinterByJobId} previewMap={previewMap} previewContentMap={previewContentMap} previewLoadingMap={previewLoadingMap} onLoadPreviewContent={loadPreviewContent} draftMap={draftMap} savingMap={savingMap} onDraftChange={updateDraft} onSaveSettings={saveJobSettings} onOpenPreview={openPreview} actionLabel="Reprint" onAction={reprintJob} onDeleteJob={deleteJob} getJobActionBusy={isJobActionBusy} />
         <QueueSection title="Failed Queue" sectionKey="failedQueue" expanded={Boolean(sectionExpanded.failedQueue)} onToggleSection={toggleSectionExpanded} items={filteredQueues.failedQueue} visibleItems={visibleFailedQueue} showOlderToggle={filteredQueues.failedQueue.length > 1} olderExpanded={Boolean(historyExpanded.failedQueue)} onToggleOlder={toggleOlderHistory} olderCount={Math.max(0, filteredQueues.failedQueue.length - 1)} connectedPrinterByJobId={connectedPrinterByJobId} previewMap={previewMap} previewContentMap={previewContentMap} previewLoadingMap={previewLoadingMap} onLoadPreviewContent={loadPreviewContent} draftMap={draftMap} savingMap={savingMap} onDraftChange={updateDraft} onSaveSettings={saveJobSettings} onOpenPreview={openPreview} allowRetry onRetry={retryFailed} onDeleteJob={deleteJob} getJobActionBusy={isJobActionBusy} />
       </div>
+        )}
+      </section>
 
       {configOverlay.active && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate/40 backdrop-blur-[1px]">
