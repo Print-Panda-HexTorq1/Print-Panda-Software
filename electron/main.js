@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
 const http = require("node:http");
 const https = require("node:https");
 const path = require("node:path");
@@ -2113,6 +2113,20 @@ ipcMain.handle("api-request", async (_, payload = {}) => {
 	}
 
 	return parsed ?? { ok: true };
+});
+
+ipcMain.handle("select-alarm-sound", async () => {
+	const result = await dialog.showOpenDialog({
+		title: "Select print completion alarm",
+		properties: ["openFile"],
+		filters: [
+			{ name: "Audio Files", extensions: ["mp3", "wav", "m4a", "aac", "ogg"] }
+		]
+	});
+	if (result.canceled || !result.filePaths?.length) {
+		return { canceled: true, filePath: "" };
+	}
+	return { canceled: false, filePath: result.filePaths[0] };
 });
 
 ipcMain.handle("retry-failed-job", async (_, jobId) => {

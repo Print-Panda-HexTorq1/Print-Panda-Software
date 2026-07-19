@@ -183,8 +183,33 @@ function normalizePrinterConfigShape(rawConfig) {
     developerRoutingEnabled: Boolean(source.developerRoutingEnabled),
     pageRoutingRules,
     autoProcess: source.autoProcess !== false,
+    printDoneAlarmEnabled: source.printDoneAlarmEnabled !== false,
+    printDoneAlarmSoundPath: String(source.printDoneAlarmSoundPath || ""),
     pollIntervalMs: Number(source.pollIntervalMs || 3000)
   };
+}
+
+function getJobPaymentMessage(job) {
+  const provider = String(job?.payment_provider || "upi");
+  const autoEnabled = Boolean(Number(job?.auto_payment_enabled ?? 1));
+  if (String(job?.status) === "payment_pending" && provider === "pay_panda" && autoEnabled) {
+    return "Auto verification on. No operator action needed after customer payment.";
+  }
+  if (String(job?.status) === "payment_pending" && provider === "pay_panda") {
+    return "Auto verification off. The shop will approve after payment is received.";
+  }
+  if (String(job?.status) === "paid") {
+    return "Payment received. Approve this job to continue.";
+  }
+  if (String(job?.status) === "approved" && provider === "pay_panda" && job?.payment_verified_at) {
+    return "Payment auto-verified. Ready for print.";
+  }
+  return "";
+}
+
+function localFilePathToAudioUrl(filePath) {
+  const normalized = String(filePath || "").trim().replace(/\\/g, "/");
+  return normalized ? `file:///${encodeURI(normalized)}` : "";
 }
 
 function togglePrinterInList(list, printerName, checked) {
@@ -318,6 +343,7 @@ function JobCard({ job, connectedPrinterName, preview, previewContent, previewLo
   const token = formatQueueTokenDisplay(job.queue_token, job.id);
   const isLocked = ["printing", "printed"].includes(job.status);
   const collapsedActionLabel = actionLabel;
+  const paymentMessage = getJobPaymentMessage(job);
 
   useEffect(() => {
     if (!expanded || !preview?.exists || previewContent || previewLoading || !onLoadPreviewContent) {
@@ -335,9 +361,15 @@ function JobCard({ job, connectedPrinterName, preview, previewContent, previewLo
             <span className="rounded-full bg-mist px-2 py-1 text-xs font-semibold text-slate">#{job.id}</span>
             <span className="rounded-full bg-lime/40 px-2 py-1 text-xs font-semibold text-slate">{job.status.replace(/_/g, " ")}</span>
             <span className="rounded-full bg-amber px-2 py-1 text-xs font-semibold text-slate">Rs {job.total_price}</span>
+            {String(job.payment_provider || "upi") === "pay_panda" && (
+              <span className="rounded-full bg-slate/10 px-2 py-1 text-xs font-semibold text-slate">Pay-Panda</span>
+            )}
           </div>
           <h3 className="mt-2 break-words font-display text-lg text-slate" title={job.original_name}>{job.original_name}</h3>
           <p className="break-words text-xs text-slate/65">{job.customer_name || "Guest"}</p>
+          {paymentMessage && (
+            <p className="mt-2 rounded-lg bg-mist px-3 py-2 text-xs font-semibold text-slate">{paymentMessage}</p>
+          )}
         </div>
 
         {showActionCollapsed && collapsedActionLabel && onAction && (
@@ -777,7 +809,14 @@ export default function App() {
       color: {}
     },
     autoProcess: true,
+    printDoneAlarmEnabled: true,
+    printDoneAlarmSoundPath: "",
     pollIntervalMs: 3000
+  });
+  const [shopPaymentSettings, setShopPaymentSettings] = useState({
+    autoPaymentEnabled: true,
+    payPandaConfigured: false,
+    loading: false
   });
   const [livePrinterStatus, setLivePrinterStatus] = useState({
     generatedAt: "",
@@ -797,6 +836,9 @@ export default function App() {
   const [savingMap, setSavingMap] = useState({});
   const searchInputRef = useRef(null);
   const authTokenRef = useRef("");
+  const queueSnapshotReadyRef = useRef(false);
+  const notifiedPaymentJobIdsRef = useRef(new Set());
+  const alarmPrintedJobIdsRef = useRef(new Set());
   const authToken = authState && authState !== false ? authState.token : "";
 
   const addToast = (message, type = "success") => {
@@ -821,6 +863,10 @@ export default function App() {
     setDraftMap({});
     setSavingMap({});
     setJobActionLoadingMap({});
+    setShopPaymentSettings({ autoPaymentEnabled: true, payPandaConfigured: false, loading: false });
+    queueSnapshotReadyRef.current = false;
+    notifiedPaymentJobIdsRef.current = new Set();
+    alarmPrintedJobIdsRef.current = new Set();
   };
 
   const refresh = async (tokenOverride) => {
@@ -908,6 +954,41 @@ export default function App() {
     }
   };
 
+  const refreshShopPaymentSettings = async () => {
+    if (!authTokenRef.current) {
+      return;
+    }
+    try {
+      setShopPaymentSettings((current) => ({ ...current, loading: true }));
+      const settings = await request("/api/shop/settings", "GET", undefined, authTokenRef.current);
+      setShopPaymentSettings({
+        autoPaymentEnabled: Boolean(settings?.autoPaymentEnabled),
+        payPandaConfigured: Boolean(settings?.payPandaConfigured),
+        loading: false
+      });
+    } catch (err) {
+      setShopPaymentSettings((current) => ({ ...current, loading: false }));
+      addToast(err.message || "Failed to load payment settings", "error");
+    }
+  };
+
+  const saveAutoPaymentSetting = async (enabled) => {
+    try {
+      setShopPaymentSettings((current) => ({ ...current, loading: true }));
+      const settings = await request("/api/shop/settings", "PATCH", { autoPaymentEnabled: enabled }, authTokenRef.current);
+      setShopPaymentSettings({
+        autoPaymentEnabled: Boolean(settings?.autoPaymentEnabled),
+        payPandaConfigured: Boolean(settings?.payPandaConfigured),
+        loading: false
+      });
+      await refresh();
+      addToast(Boolean(settings?.autoPaymentEnabled) ? "Auto payment verification enabled" : "Manual payment approval enabled", "success");
+    } catch (err) {
+      setShopPaymentSettings((current) => ({ ...current, loading: false }));
+      addToast(err.message || "Failed to save payment setting", "error");
+    }
+  };
+
   const syncWebBaseUrlFromConfig = async () => {
     try {
       const cfg = await window.pandaDesktop?.getPrinterConfig?.();
@@ -971,6 +1052,7 @@ export default function App() {
       refresh(authToken);
       refreshAnalytics();
       refreshShopDetails(false);
+      refreshShopPaymentSettings();
     } else {
       setQueues(EMPTY_QUEUES);
       setAnalytics(null);
@@ -1120,6 +1202,76 @@ export default function App() {
     return next;
   }, [queues.printQueue, queues.approvalQueue, config]);
 
+  const playDefaultPrintDoneAlarm = async () => {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      return;
+    }
+    const audioContext = new AudioContextClass();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+    gain.gain.setValueAtTime(0.001, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.25, audioContext.currentTime + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.75);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.8);
+    setTimeout(() => audioContext.close().catch(() => {}), 1000);
+  };
+
+  const playPrintDoneAlarm = async () => {
+    if (config.printDoneAlarmEnabled === false) {
+      return;
+    }
+    const customPath = String(config.printDoneAlarmSoundPath || "").trim();
+    if (customPath) {
+      const audio = new Audio(localFilePathToAudioUrl(customPath));
+      audio.volume = 1;
+      await audio.play();
+      return;
+    }
+    await playDefaultPrintDoneAlarm();
+  };
+
+  useEffect(() => {
+    const paidJobs = [
+      ...(queues.verificationQueue || []),
+      ...(queues.approvalQueue || [])
+    ];
+    const printedJobs = queues.printedQueue || [];
+
+    if (!queueSnapshotReadyRef.current) {
+      paidJobs.forEach((job) => notifiedPaymentJobIdsRef.current.add(String(job.id)));
+      printedJobs.forEach((job) => alarmPrintedJobIdsRef.current.add(String(job.id)));
+      queueSnapshotReadyRef.current = true;
+      return;
+    }
+
+    paidJobs.forEach((job) => {
+      const id = String(job.id);
+      if (notifiedPaymentJobIdsRef.current.has(id)) {
+        return;
+      }
+      notifiedPaymentJobIdsRef.current.add(id);
+      const token = formatQueueTokenDisplay(job.queue_token, job.id);
+      addToast(`Payment received for ${token}`, "success");
+    });
+
+    printedJobs.forEach((job) => {
+      const id = String(job.id);
+      if (alarmPrintedJobIdsRef.current.has(id)) {
+        return;
+      }
+      alarmPrintedJobIdsRef.current.add(id);
+      const token = formatQueueTokenDisplay(job.queue_token, job.id);
+      addToast(`Print finished for ${token}`, "success");
+      playPrintDoneAlarm().catch((err) => addToast(err.message || "Alarm sound failed", "error"));
+    });
+  }, [queues.verificationQueue, queues.approvalQueue, queues.printedQueue, config.printDoneAlarmEnabled, config.printDoneAlarmSoundPath]);
+
   const saveConfig = async () => {
     await runWithConfigOverlay("Saving printer configuration...", async () => {
       try {
@@ -1134,6 +1286,18 @@ export default function App() {
         addToast(err.message || "Failed to save config", "error");
       }
     });
+  };
+
+  const selectAlarmSound = async () => {
+    try {
+      const result = await window.pandaDesktop?.selectAlarmSound?.();
+      if (result?.canceled) {
+        return;
+      }
+      setConfig((current) => ({ ...current, printDoneAlarmSoundPath: result?.filePath || "" }));
+    } catch (err) {
+      addToast(err.message || "Failed to select alarm sound", "error");
+    }
   };
 
   const refreshPrintersAndConfig = async () => {
@@ -1455,6 +1619,61 @@ export default function App() {
         <h3 className="font-display text-xl">Printer Mapping</h3>
         <p className="mt-1 text-sm text-slate/70">Select multiple printers for B/W and Color pools. Auto-print will distribute ready jobs across available printers.</p>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-slate/15 bg-white p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-slate">Auto Payment Verification</p>
+                <p className="mt-1 text-xs text-slate/60">
+                  {shopPaymentSettings.payPandaConfigured
+                    ? "When enabled, successful Pay-Panda payments move directly to Ready for Print."
+                    : "Pay-Panda keys are not configured on the backend, so uploads use UPI fallback."}
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate">
+                <input
+                  type="checkbox"
+                  checked={Boolean(shopPaymentSettings.autoPaymentEnabled)}
+                  disabled={shopPaymentSettings.loading}
+                  onChange={(event) => saveAutoPaymentSetting(event.target.checked)}
+                />
+                {shopPaymentSettings.autoPaymentEnabled ? "On" : "Off"}
+              </label>
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate/15 bg-white p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-slate">Print Done Alarm</p>
+                <p className="mt-1 truncate text-xs text-slate/60">
+                  {config.printDoneAlarmSoundPath ? config.printDoneAlarmSoundPath : "Default alarm sound"}
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate">
+                <input
+                  type="checkbox"
+                  checked={Boolean(config.printDoneAlarmEnabled)}
+                  onChange={(event) => setConfig((current) => ({ ...current, printDoneAlarmEnabled: event.target.checked }))}
+                />
+                {config.printDoneAlarmEnabled ? "On" : "Off"}
+              </label>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                className="rounded-lg bg-mist px-3 py-1.5 text-xs font-semibold text-slate"
+                onClick={selectAlarmSound}
+                type="button"
+              >
+                Choose Audio
+              </button>
+              <button
+                className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate ring-1 ring-slate/15"
+                onClick={() => setConfig((current) => ({ ...current, printDoneAlarmSoundPath: "" }))}
+                type="button"
+              >
+                Use Default
+              </button>
+            </div>
+          </div>
           <div className="rounded-xl border border-slate/15 bg-white p-3">
             <p className="text-sm font-medium text-slate">B/W Printers</p>
             <p className="mt-1 text-xs text-slate/60">First selected printer is used as preferred primary.</p>
