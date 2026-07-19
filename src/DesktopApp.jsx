@@ -1827,8 +1827,8 @@ export default function App() {
         {panelExpanded.printerMapping && (
           <>
         <p className="mt-3 text-sm text-slate/70">Select multiple printers for B/W and Color pools. Auto-print will distribute ready jobs across available printers.</p>
-        <div className="mt-3 grid gap-3 md:grid-cols-2">
-          <div className="rounded-xl border border-slate/15 bg-white p-3">
+        <div className="mt-3 grid grid-flow-dense auto-rows-min items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="rounded-xl border border-slate/15 bg-white p-3 xl:col-span-1">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-slate">Auto Payment Verification</p>
@@ -1849,7 +1849,7 @@ export default function App() {
               </label>
             </div>
           </div>
-          <div className="rounded-xl border border-slate/15 bg-white p-3">
+          <div className="rounded-xl border border-slate/15 bg-white p-3 xl:col-span-1">
             <p className="text-sm font-medium text-slate">Shop Print Pricing</p>
             <p className="mt-1 text-xs text-slate/60">These prices apply to new customer uploads for this shop.</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -1885,7 +1885,7 @@ export default function App() {
               {shopPaymentSettings.loading ? "Saving..." : "Save Pricing"}
             </button>
           </div>
-          <div className="rounded-xl border border-slate/15 bg-white p-3">
+          <div className="rounded-xl border border-slate/15 bg-white p-3 xl:col-span-1">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-slate">Print Done Alarm</p>
@@ -1919,7 +1919,7 @@ export default function App() {
               </button>
             </div>
           </div>
-          <div className="rounded-xl border border-slate/15 bg-white p-3">
+          <div className="rounded-xl border border-slate/15 bg-white p-3 md:row-span-2">
             <p className="text-sm font-medium text-slate">B/W Printers</p>
             <p className="mt-1 text-xs text-slate/60">First selected printer is used as preferred primary.</p>
             <div className="mt-2 max-h-44 space-y-2 overflow-auto pr-1">
@@ -1953,7 +1953,7 @@ export default function App() {
               {!printers.length && <p className="text-xs text-slate/50">No printers found.</p>}
             </div>
           </div>
-          <div className="rounded-xl border border-slate/15 bg-white p-3">
+          <div className="rounded-xl border border-slate/15 bg-white p-3 md:row-span-2">
             <p className="text-sm font-medium text-slate">Color Printers</p>
             <p className="mt-1 text-xs text-slate/60">Use this pool for color jobs. Leave empty to allow fallback routing.</p>
             <div className="mt-2 max-h-44 space-y-2 overflow-auto pr-1">
@@ -1987,7 +1987,7 @@ export default function App() {
               {!printers.length && <p className="text-xs text-slate/50">No printers found.</p>}
             </div>
           </div>
-          <div className="rounded-xl border border-slate/15 bg-white p-3 md:col-span-2">
+          <div className="rounded-xl border border-slate/15 bg-white p-3 md:col-span-2 xl:col-span-2">
             <label className="flex items-center gap-2 text-sm font-semibold text-slate">
               <input
                 type="checkbox"
