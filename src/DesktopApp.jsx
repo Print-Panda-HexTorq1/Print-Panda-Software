@@ -966,15 +966,20 @@ export default function App() {
 
   const refreshAnalytics = async () => {
     try {
-      const localData = await window.pandaDesktop?.getLocalAnalytics?.(analyticsRange);
-      if (localData) {
-        setAnalytics(localData);
-        return;
-      }
       const query = analyticsRange ? `?range=${encodeURIComponent(analyticsRange)}` : "";
       const data = await request(`/api/analytics${query}`, "GET", undefined, authToken);
       setAnalytics(data);
     } catch (err) {
+      try {
+        const localData = await window.pandaDesktop?.getLocalAnalytics?.(analyticsRange);
+        if (localData) {
+          setAnalytics(localData);
+          addToast("Showing local analytics because backend analytics is unavailable", "error");
+          return;
+        }
+      } catch {
+        // Keep the original backend error visible.
+      }
       addToast(err.message || "Failed to load analytics", "error");
     }
   };
