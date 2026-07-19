@@ -121,8 +121,8 @@ function flowError(stage, errorLike, details = {}) {
 	console.error(`[FLOW] ${stage} FAILED`, { ...details, message });
 }
 
-const API_BASE = process.env.API_BASE || process.env.VITE_API_BASE || "https://printapi.sheetspanda.in";
-const DEFAULT_WEB_BASE_URL = process.env.WEB_BASE_URL || process.env.VITE_WEB_BASE_URL || "https://print.sheetspanda.in";
+const API_BASE = process.env.API_BASE || process.env.VITE_API_BASE || "https://git-pipeline.metatronhost.in/print-panda";
+const DEFAULT_WEB_BASE_URL = process.env.WEB_BASE_URL || process.env.VITE_WEB_BASE_URL || "https://print-panda.me";
 let isProcessing = false;
 let activeApiBase = API_BASE;
 let lastAutoProcessorErrorKey = "";
@@ -834,7 +834,7 @@ function isPrinterUnavailable(printer) {
 
 function normalizeWebBaseUrl(value) {
 	const raw = String(value || "").trim();
-	const fallback = String(DEFAULT_WEB_BASE_URL || "").trim() || "https://print.sheetspanda.in";
+	const fallback = String(DEFAULT_WEB_BASE_URL || "").trim() || "https://print-panda.me";
 
 	if (!raw) {
 		return fallback.replace(/\/+$/, "");
@@ -850,7 +850,7 @@ function normalizeWebBaseUrl(value) {
 
 function normalizeApiBaseUrl(value) {
 	const raw = String(value || "").trim();
-	const fallback = String(API_BASE || "").trim() || "https://printapi.sheetspanda.in";
+	const fallback = String(API_BASE || "").trim() || "https://git-pipeline.metatronhost.in/print-panda";
 	const fallbackNormalized = fallback.replace(/\/+$/, "");
 
 	if (!raw) {

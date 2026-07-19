@@ -3,11 +3,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
-// const API_BASE = import.meta.env.VITE_API_BASE || "https://printapi.sheetspanda.in";
-const API_BASE = import.meta.env.VITE_API_BASE || "https://printapi.sheetspanda.in";
-// const WS_URL = import.meta.env.VITE_WS_URL || "ws://printwss.sheetspanda.in";
-const WS_URL = import.meta.env.VITE_WS_URL || "ws://printwss.sheetspanda.in";
-const DEFAULT_WEB_BASE_URL = (import.meta.env.VITE_WEB_BASE_URL || "https://print.sheetspanda.in").replace(/\/+$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE || "https://git-pipeline.metatronhost.in/print-panda").replace(/\/+$/, "");
+const WS_URL = import.meta.env.VITE_WS_URL || "wss://git-pipeline.metatronhost.in/print-panda-ws/";
+const DEFAULT_WEB_BASE_URL = (import.meta.env.VITE_WEB_BASE_URL || "https://print-panda.me").replace(/\/+$/, "");
 
 const EMPTY_QUEUES = {
   paymentQueue: [],

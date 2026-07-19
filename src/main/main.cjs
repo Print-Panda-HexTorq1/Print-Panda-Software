@@ -91,8 +91,8 @@ function setupPersistentLogging() {
 
 setupPersistentLogging();
 
-const API_BASE = process.env.API_BASE || "https://printapi.sheetspanda.in";
-const DEFAULT_WEB_BASE_URL = process.env.WEB_BASE_URL || "https://print.sheetspanda.in";
+const API_BASE = process.env.API_BASE || "https://git-pipeline.metatronhost.in/print-panda";
+const DEFAULT_WEB_BASE_URL = process.env.WEB_BASE_URL || "https://print-panda.me";
 let isProcessing = false;
 let activeApiBase = API_BASE;
 let lastAutoProcessorErrorKey = "";
