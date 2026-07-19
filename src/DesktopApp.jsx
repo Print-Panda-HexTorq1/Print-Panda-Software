@@ -816,8 +816,11 @@ export default function App() {
   const [shopPaymentSettings, setShopPaymentSettings] = useState({
     autoPaymentEnabled: true,
     payPandaConfigured: false,
+    bwPrice: 0,
+    colorPrice: 0,
     loading: false
   });
+  const [priceDraft, setPriceDraft] = useState({ bwPrice: "", colorPrice: "" });
   const [livePrinterStatus, setLivePrinterStatus] = useState({
     generatedAt: "",
     printers: [],
@@ -863,7 +866,8 @@ export default function App() {
     setDraftMap({});
     setSavingMap({});
     setJobActionLoadingMap({});
-    setShopPaymentSettings({ autoPaymentEnabled: true, payPandaConfigured: false, loading: false });
+    setShopPaymentSettings({ autoPaymentEnabled: true, payPandaConfigured: false, bwPrice: 0, colorPrice: 0, loading: false });
+    setPriceDraft({ bwPrice: "", colorPrice: "" });
     queueSnapshotReadyRef.current = false;
     notifiedPaymentJobIdsRef.current = new Set();
     alarmPrintedJobIdsRef.current = new Set();
@@ -961,10 +965,18 @@ export default function App() {
     try {
       setShopPaymentSettings((current) => ({ ...current, loading: true }));
       const settings = await request("/api/shop/settings", "GET", undefined, authTokenRef.current);
+      const nextBwPrice = Number(settings?.bwPrice ?? 0);
+      const nextColorPrice = Number(settings?.colorPrice ?? 0);
       setShopPaymentSettings({
         autoPaymentEnabled: Boolean(settings?.autoPaymentEnabled),
         payPandaConfigured: Boolean(settings?.payPandaConfigured),
+        bwPrice: Number.isFinite(nextBwPrice) ? nextBwPrice : 0,
+        colorPrice: Number.isFinite(nextColorPrice) ? nextColorPrice : 0,
         loading: false
+      });
+      setPriceDraft({
+        bwPrice: Number.isFinite(nextBwPrice) ? String(nextBwPrice) : "",
+        colorPrice: Number.isFinite(nextColorPrice) ? String(nextColorPrice) : ""
       });
     } catch (err) {
       setShopPaymentSettings((current) => ({ ...current, loading: false }));
@@ -979,13 +991,69 @@ export default function App() {
       setShopPaymentSettings({
         autoPaymentEnabled: Boolean(settings?.autoPaymentEnabled),
         payPandaConfigured: Boolean(settings?.payPandaConfigured),
+        bwPrice: Number(settings?.bwPrice ?? 0),
+        colorPrice: Number(settings?.colorPrice ?? 0),
         loading: false
+      });
+      setPriceDraft({
+        bwPrice: String(Number(settings?.bwPrice ?? 0)),
+        colorPrice: String(Number(settings?.colorPrice ?? 0))
       });
       await refresh();
       addToast(Boolean(settings?.autoPaymentEnabled) ? "Auto payment verification enabled" : "Manual payment approval enabled", "success");
     } catch (err) {
       setShopPaymentSettings((current) => ({ ...current, loading: false }));
       addToast(err.message || "Failed to save payment setting", "error");
+    }
+  };
+
+  const saveShopPricing = async () => {
+    const bwPrice = Number(priceDraft.bwPrice);
+    const colorPrice = Number(priceDraft.colorPrice);
+    if (!Number.isFinite(bwPrice) || bwPrice < 0 || !Number.isFinite(colorPrice) || colorPrice < 0) {
+      addToast("Enter valid B/W and color prices", "error");
+      return;
+    }
+
+    try {
+      setShopPaymentSettings((current) => ({ ...current, loading: true }));
+      const settings = await request("/api/shop/settings", "PATCH", {
+        bwPrice,
+        colorPrice,
+        autoPaymentEnabled: shopPaymentSettings.autoPaymentEnabled
+      }, authTokenRef.current);
+      const nextBwPrice = Number(settings?.bwPrice ?? bwPrice);
+      const nextColorPrice = Number(settings?.colorPrice ?? colorPrice);
+      setShopPaymentSettings({
+        autoPaymentEnabled: Boolean(settings?.autoPaymentEnabled),
+        payPandaConfigured: Boolean(settings?.payPandaConfigured),
+        bwPrice: nextBwPrice,
+        colorPrice: nextColorPrice,
+        loading: false
+      });
+      setPriceDraft({ bwPrice: String(nextBwPrice), colorPrice: String(nextColorPrice) });
+      setShopDetails((current) => ({
+        ...(current || {}),
+        bwPrice: nextBwPrice,
+        colorPrice: nextColorPrice
+      }));
+      setAuthState((current) => {
+        if (!current || current === false) {
+          return current;
+        }
+        return {
+          ...current,
+          client: {
+            ...(current.client || {}),
+            bw_price: nextBwPrice,
+            color_price: nextColorPrice
+          }
+        };
+      });
+      addToast("Shop print pricing saved", "success");
+    } catch (err) {
+      setShopPaymentSettings((current) => ({ ...current, loading: false }));
+      addToast(err.message || "Failed to save pricing", "error");
     }
   };
 
@@ -1639,6 +1707,42 @@ export default function App() {
                 {shopPaymentSettings.autoPaymentEnabled ? "On" : "Off"}
               </label>
             </div>
+          </div>
+          <div className="rounded-xl border border-slate/15 bg-white p-3">
+            <p className="text-sm font-medium text-slate">Shop Print Pricing</p>
+            <p className="mt-1 text-xs text-slate/60">These prices apply to new customer uploads for this shop.</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate">
+                B/W price per page
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate/20 px-3 py-2 text-sm"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={priceDraft.bwPrice}
+                  onChange={(event) => setPriceDraft((current) => ({ ...current, bwPrice: event.target.value }))}
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate">
+                Color price per page
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate/20 px-3 py-2 text-sm"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={priceDraft.colorPrice}
+                  onChange={(event) => setPriceDraft((current) => ({ ...current, colorPrice: event.target.value }))}
+                />
+              </label>
+            </div>
+            <button
+              className="mt-3 rounded-lg bg-slate px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              onClick={saveShopPricing}
+              disabled={shopPaymentSettings.loading}
+              type="button"
+            >
+              {shopPaymentSettings.loading ? "Saving..." : "Save Pricing"}
+            </button>
           </div>
           <div className="rounded-xl border border-slate/15 bg-white p-3">
             <div className="flex items-start justify-between gap-3">

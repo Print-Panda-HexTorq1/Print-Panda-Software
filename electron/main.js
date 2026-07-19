@@ -687,9 +687,22 @@ async function request(pathname, method = "GET", body = undefined) {
 	});
 	if (!response.ok) {
 		const text = await readErrorBody(response);
+		handleExpiredAuthResponse(response, text);
 		throw new Error(text || `Request failed: ${pathname}`);
 	}
 	return response.json();
+}
+
+function isExpiredAuthError(text) {
+	const lower = String(text || "").toLowerCase();
+	return lower.includes("invalid or expired token") || lower.includes("jwt expired") || lower.includes("invalid token");
+}
+
+function handleExpiredAuthResponse(response, text) {
+	if ((response?.status === 401 || response?.status === 403) && isExpiredAuthError(text)) {
+		clearUserScopedRuntimeState();
+		flowLog("auth.session.cleared", { reason: "expired-token" });
+	}
 }
 
 async function reportPrintProgress(jobId, pagesPrinted, totalPages = null) {
@@ -2109,6 +2122,7 @@ ipcMain.handle("api-request", async (_, payload = {}) => {
 	}
 
 	if (!response.ok) {
+		handleExpiredAuthResponse(response, text);
 		throw new Error(parsed?.error || text || `Request failed: ${pathname}`);
 	}
 
