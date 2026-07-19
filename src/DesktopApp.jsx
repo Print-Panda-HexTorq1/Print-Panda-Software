@@ -1947,6 +1947,11 @@ export default function App() {
                       }));
                     }}
                   />
+                  {normalizePrinterList(config.bwPrinters).includes(printer.name) && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-slate px-1.5 text-[10px] font-bold text-white">
+                      {normalizePrinterList(config.bwPrinters).indexOf(printer.name) + 1}
+                    </span>
+                  )}
                   <span>{printer.name}{printer.isDefault ? " (Default)" : ""}</span>
                 </label>
               ))}
@@ -1981,6 +1986,11 @@ export default function App() {
                       }));
                     }}
                   />
+                  {normalizePrinterList(config.colorPrinters).includes(printer.name) && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-slate px-1.5 text-[10px] font-bold text-white">
+                      {normalizePrinterList(config.colorPrinters).indexOf(printer.name) + 1}
+                    </span>
+                  )}
                   <span>{printer.name}{printer.isDefault ? " (Default)" : ""}</span>
                 </label>
               ))}
