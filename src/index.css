@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  color: #1f1a17;
+  background:
+    radial-gradient(circle at top left, rgba(246, 191, 115, 0.45), transparent 32%),
+    radial-gradient(circle at bottom right, rgba(179, 222, 196, 0.38), transparent 28%),
+    #efe2d0;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html,
+body,
+#root {
+  min-width: 320px;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  background: #efe2d0;
+  color: #243447;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Legacy-safe fallback for Electron/Chromium builds on Win7/32-bit. */
+#root {
+  color: #243447;
+}

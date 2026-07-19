@@ -1,0 +1,82 @@
+{
+  "name": "@panda-print/ele",
+  "private": true,
+  "version": "1.1.0",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:vite\" \"npm run dev:electron\"",
+    "dev:vite": "vite",
+    "electron": "electron .",
+    "dev:electron": "cross-env NODE_ENV=development electron .",
+    "build:web": "vite build",
+    "build": "npm run build:electron",
+    "build:win7": "npm run build:web && npm run build:electron:ia32",
+    "build:win:all": "npm run build:web && npm run build:electron:all",
+    "start": "cross-env NODE_ENV=production electron .",
+    "build:electron": "npm run build:web && node scripts/build-electron.js",
+    "build:electron:ia32": "node scripts/build-electron.js --win --ia32",
+    "build:electron:all": "node scripts/build-electron.js --win --ia32 --x64",
+    "clean:electron-output": "node scripts/prebuild-electron.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "electron-store": "^10.0.1",
+    "framer-motion": "^11.3.19",
+    "libreoffice-convert": "^1.7.0",
+    "pdf-lib": "^1.17.1",
+    "pdf-to-printer": "^5.6.0",
+    "qrcode.react": "^4.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.9.6",
+    "sharp": "0.32.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/react": "^19.2.5",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.1",
+    "autoprefixer": "^10.4.22",
+    "concurrently": "^9.2.1",
+    "cross-env": "^10.1.0",
+    "electron": "20.3.12",
+    "electron-builder": "^26.0.12",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-refresh": "^0.4.24",
+    "globals": "^16.5.0",
+    "postcss": "^8.5.8",
+    "tailwindcss": "^3.4.18",
+    "vite": "^7.2.4",
+    "wait-on": "^9.0.3"
+  },
+  "build": {
+    "electronVersion": "20.3.12",
+    "appId": "com.pandaprint.desktop",
+    "productName": "Print Panda",
+    "executableName": "PrintPanda",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
+    }
+  },
+  "description": "Print Panda desktop application",
+  "author": "Panda Softwares"
+}

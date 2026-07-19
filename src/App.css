@@ -1,0 +1,108 @@
+.bg-shell {
+  position: relative;
+  background:
+    linear-gradient(135deg, rgba(255, 248, 239, 0.94), rgba(242, 225, 203, 0.85)),
+    #efe2d0;
+}
+
+.orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(18px);
+  opacity: 0.8;
+}
+
+.orb-one {
+  top: 8%;
+  right: 8%;
+  width: 20rem;
+  height: 20rem;
+  background: rgba(245, 148, 91, 0.32);
+}
+
+.orb-two {
+  bottom: 12%;
+  left: 6%;
+  width: 18rem;
+  height: 18rem;
+  background: rgba(96, 173, 141, 0.28);
+}
+
+.grid-overlay {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(92, 67, 40, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(92, 67, 40, 0.05) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent 90%);
+}
+
+.glass-panel {
+  position: relative;
+  border: 1px solid rgba(58, 38, 24, 0.1);
+  border-radius: 2rem;
+  padding: 1.5rem;
+  background: rgba(255, 252, 247, 0.74);
+  box-shadow: 0 24px 60px rgba(72, 49, 22, 0.12);
+  backdrop-filter: blur(18px);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  border: 1px solid rgba(58, 38, 24, 0.12);
+  padding: 0.7rem 1rem;
+  background: rgba(255, 252, 247, 0.72);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #3b3027;
+}
+
+.panel-label {
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #8f5f2d;
+}
+
+.panel-value {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #1d1712;
+}
+
+.panel-copy {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: #54453a;
+}
+
+.command-row {
+  border: 1px solid rgba(58, 38, 24, 0.1);
+  border-radius: 1rem;
+  padding: 0.85rem 1rem;
+  background: rgba(248, 242, 234, 0.9);
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 0.9rem;
+  color: #312720;
+}
+
+@media (max-width: 768px) {
+  .glass-panel {
+    padding: 1.2rem;
+    border-radius: 1.5rem;
+  }
+
+  .orb-one,
+  .orb-two {
+    width: 13rem;
+    height: 13rem;
+  }
+}

@@ -1,0 +1,40 @@
+/*
+  Legacy fallback palette for older Chromium engines (Win7/32-bit builds)
+  that may not fully support modern rgb(... / alpha) Tailwind color output.
+*/
+
+/* Solid colors */
+[class~="bg-slate"] { background-color: #243447 !important; }
+[class~="text-slate"] { color: #243447 !important; }
+[class~="border-slate"] { border-color: #243447 !important; }
+
+[class~="bg-mist"] { background-color: #e8f2fb !important; }
+[class~="text-mist"] { color: #eef4f8 !important; }
+
+[class~="bg-amber"] { background-color: #ffd27a !important; }
+[class~="bg-lime/40"] { background-color: rgba(201, 240, 165, 0.4) !important; }
+
+/* Alpha variants used throughout DesktopApp */
+[class~="bg-slate/5"] { background-color: rgba(36, 52, 71, 0.05) !important; }
+[class~="bg-slate/10"] { background-color: rgba(36, 52, 71, 0.10) !important; }
+
+[class~="border-slate/10"] { border-color: rgba(36, 52, 71, 0.10) !important; }
+[class~="border-slate/15"] { border-color: rgba(36, 52, 71, 0.15) !important; }
+[class~="border-slate/20"] { border-color: rgba(36, 52, 71, 0.20) !important; }
+
+[class~="text-slate/45"] { color: rgba(36, 52, 71, 0.45) !important; }
+[class~="text-slate/50"] { color: rgba(36, 52, 71, 0.50) !important; }
+[class~="text-slate/55"] { color: rgba(36, 52, 71, 0.55) !important; }
+[class~="text-slate/60"] { color: rgba(36, 52, 71, 0.60) !important; }
+[class~="text-slate/65"] { color: rgba(36, 52, 71, 0.65) !important; }
+[class~="text-slate/70"] { color: rgba(36, 52, 71, 0.70) !important; }
+[class~="text-slate/75"] { color: rgba(36, 52, 71, 0.75) !important; }
+[class~="text-slate/80"] { color: rgba(36, 52, 71, 0.80) !important; }
+
+[class~="bg-white/10"] { background-color: rgba(255, 255, 255, 0.10) !important; }
+[class~="bg-white/20"] { background-color: rgba(255, 255, 255, 0.20) !important; }
+
+/* Typography fallback for custom font utility */
+[class~="font-display"] {
+  font-family: "Segoe UI", Tahoma, Verdana, sans-serif !important;
+}
