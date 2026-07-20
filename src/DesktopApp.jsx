@@ -905,12 +905,15 @@ export default function App() {
     payPandaAppId: "",
     payPandaApiBase: "",
     hasPayPandaSecret: false,
+    shopEmail: "",
+    userEmail: "",
     bwPrice: 0,
     colorPrice: 0,
     loading: false
   });
   const [priceDraft, setPriceDraft] = useState({ bwPrice: "", colorPrice: "" });
   const [payPandaDraft, setPayPandaDraft] = useState({ appId: "", appSecret: "", apiBase: "" });
+  const [emailReportDraft, setEmailReportDraft] = useState({ shopEmail: "", userEmail: "" });
   const [livePrinterStatus, setLivePrinterStatus] = useState({
     generatedAt: "",
     printers: [],
@@ -958,9 +961,10 @@ export default function App() {
     setDraftMap({});
     setSavingMap({});
     setJobActionLoadingMap({});
-    setShopPaymentSettings({ autoPaymentEnabled: true, payPandaConfigured: false, payPandaAppId: "", payPandaApiBase: "", hasPayPandaSecret: false, bwPrice: 0, colorPrice: 0, loading: false });
+    setShopPaymentSettings({ autoPaymentEnabled: true, payPandaConfigured: false, payPandaAppId: "", payPandaApiBase: "", hasPayPandaSecret: false, shopEmail: "", userEmail: "", bwPrice: 0, colorPrice: 0, loading: false });
     setPriceDraft({ bwPrice: "", colorPrice: "" });
     setPayPandaDraft({ appId: "", appSecret: "", apiBase: "" });
+    setEmailReportDraft({ shopEmail: "", userEmail: "" });
     queueSnapshotReadyRef.current = false;
     notifiedPaymentJobIdsRef.current = new Set();
     alarmPrintedJobIdsRef.current = new Set();
@@ -1071,6 +1075,8 @@ export default function App() {
         payPandaAppId: String(settings?.payPandaAppId || ""),
         payPandaApiBase: String(settings?.payPandaApiBase || ""),
         hasPayPandaSecret: Boolean(settings?.hasPayPandaSecret),
+        shopEmail: String(settings?.shopEmail || ""),
+        userEmail: String(settings?.userEmail || ""),
         bwPrice: Number.isFinite(nextBwPrice) ? nextBwPrice : 0,
         colorPrice: Number.isFinite(nextColorPrice) ? nextColorPrice : 0,
         loading: false
@@ -1083,6 +1089,10 @@ export default function App() {
         appId: String(settings?.payPandaAppId || ""),
         appSecret: "",
         apiBase: String(settings?.payPandaApiBase || "")
+      });
+      setEmailReportDraft({
+        shopEmail: String(settings?.shopEmail || ""),
+        userEmail: String(settings?.userEmail || "")
       });
     } catch (err) {
       setShopPaymentSettings((current) => ({ ...current, loading: false }));
@@ -1100,6 +1110,8 @@ export default function App() {
         payPandaAppId: String(settings?.payPandaAppId || ""),
         payPandaApiBase: String(settings?.payPandaApiBase || ""),
         hasPayPandaSecret: Boolean(settings?.hasPayPandaSecret),
+        shopEmail: String(settings?.shopEmail || ""),
+        userEmail: String(settings?.userEmail || ""),
         bwPrice: Number(settings?.bwPrice ?? 0),
         colorPrice: Number(settings?.colorPrice ?? 0),
         loading: false
@@ -1112,6 +1124,10 @@ export default function App() {
         appId: String(settings?.payPandaAppId || ""),
         appSecret: "",
         apiBase: String(settings?.payPandaApiBase || "")
+      });
+      setEmailReportDraft({
+        shopEmail: String(settings?.shopEmail || ""),
+        userEmail: String(settings?.userEmail || "")
       });
       await refresh();
       addToast(Boolean(settings?.autoPaymentEnabled) ? "Auto payment verification enabled" : "Manual payment approval enabled", "success");
@@ -1144,6 +1160,8 @@ export default function App() {
         payPandaAppId: String(settings?.payPandaAppId || ""),
         payPandaApiBase: String(settings?.payPandaApiBase || ""),
         hasPayPandaSecret: Boolean(settings?.hasPayPandaSecret),
+        shopEmail: String(settings?.shopEmail || ""),
+        userEmail: String(settings?.userEmail || ""),
         bwPrice: nextBwPrice,
         colorPrice: nextColorPrice,
         loading: false
@@ -1193,6 +1211,8 @@ export default function App() {
         payPandaAppId: String(settings?.payPandaAppId || ""),
         payPandaApiBase: String(settings?.payPandaApiBase || ""),
         hasPayPandaSecret: Boolean(settings?.hasPayPandaSecret),
+        shopEmail: String(settings?.shopEmail || current.shopEmail || ""),
+        userEmail: String(settings?.userEmail || current.userEmail || ""),
         bwPrice: Number(settings?.bwPrice ?? current.bwPrice ?? 0),
         colorPrice: Number(settings?.colorPrice ?? current.colorPrice ?? 0),
         loading: false
@@ -1206,6 +1226,40 @@ export default function App() {
     } catch (err) {
       setShopPaymentSettings((current) => ({ ...current, loading: false }));
       addToast(err.message || "Failed to save Pay-Panda settings", "error");
+    }
+  };
+
+  const saveEmailReportSettings = async () => {
+    try {
+      setShopPaymentSettings((current) => ({ ...current, loading: true }));
+      const settings = await request("/api/shop/settings", "PATCH", {
+        shopEmail: emailReportDraft.shopEmail,
+        userEmail: emailReportDraft.userEmail,
+        autoPaymentEnabled: shopPaymentSettings.autoPaymentEnabled,
+        bwPrice: shopPaymentSettings.bwPrice,
+        colorPrice: shopPaymentSettings.colorPrice
+      }, authTokenRef.current);
+      setShopPaymentSettings((current) => ({
+        ...current,
+        shopEmail: String(settings?.shopEmail || ""),
+        userEmail: String(settings?.userEmail || ""),
+        autoPaymentEnabled: Boolean(settings?.autoPaymentEnabled),
+        payPandaConfigured: Boolean(settings?.payPandaConfigured),
+        payPandaAppId: String(settings?.payPandaAppId || current.payPandaAppId || ""),
+        payPandaApiBase: String(settings?.payPandaApiBase || current.payPandaApiBase || ""),
+        hasPayPandaSecret: Boolean(settings?.hasPayPandaSecret),
+        bwPrice: Number(settings?.bwPrice ?? current.bwPrice ?? 0),
+        colorPrice: Number(settings?.colorPrice ?? current.colorPrice ?? 0),
+        loading: false
+      }));
+      setEmailReportDraft({
+        shopEmail: String(settings?.shopEmail || ""),
+        userEmail: String(settings?.userEmail || "")
+      });
+      addToast("Email report settings saved", "success");
+    } catch (err) {
+      setShopPaymentSettings((current) => ({ ...current, loading: false }));
+      addToast(err.message || "Failed to save email report settings", "error");
     }
   };
 
@@ -1977,6 +2031,42 @@ export default function App() {
                 {shopPaymentSettings.loading ? "Saving..." : "Save Pay-Panda"}
               </button>
             </div>
+          </div>
+          <div className="rounded-xl border border-slate/15 bg-white p-3 xl:col-span-1">
+            <p className="text-sm font-medium text-slate">Daily Email Reports</p>
+            <p className="mt-1 text-xs text-slate/60">
+              Operator reports go to the user email. Shop summaries go to the shop admin email.
+            </p>
+            <div className="mt-3 space-y-3">
+              <label className="text-xs font-semibold text-slate">
+                Shop admin email
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate/20 px-3 py-2 text-sm"
+                  type="email"
+                  value={emailReportDraft.shopEmail}
+                  onChange={(event) => setEmailReportDraft((current) => ({ ...current, shopEmail: event.target.value }))}
+                  placeholder="shop@example.com"
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate">
+                This operator email
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate/20 px-3 py-2 text-sm"
+                  type="email"
+                  value={emailReportDraft.userEmail}
+                  onChange={(event) => setEmailReportDraft((current) => ({ ...current, userEmail: event.target.value }))}
+                  placeholder="operator@example.com"
+                />
+              </label>
+            </div>
+            <button
+              className="mt-3 rounded-lg bg-slate px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              onClick={saveEmailReportSettings}
+              disabled={shopPaymentSettings.loading}
+              type="button"
+            >
+              {shopPaymentSettings.loading ? "Saving..." : "Save Emails"}
+            </button>
           </div>
           <div className="rounded-xl border border-slate/15 bg-white p-3 xl:col-span-1">
             <p className="text-sm font-medium text-slate">Shop Print Pricing</p>
