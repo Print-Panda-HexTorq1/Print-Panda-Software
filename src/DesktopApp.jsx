@@ -902,11 +902,15 @@ export default function App() {
   const [shopPaymentSettings, setShopPaymentSettings] = useState({
     autoPaymentEnabled: true,
     payPandaConfigured: false,
+    payPandaAppId: "",
+    payPandaApiBase: "",
+    hasPayPandaSecret: false,
     bwPrice: 0,
     colorPrice: 0,
     loading: false
   });
   const [priceDraft, setPriceDraft] = useState({ bwPrice: "", colorPrice: "" });
+  const [payPandaDraft, setPayPandaDraft] = useState({ appId: "", appSecret: "", apiBase: "" });
   const [livePrinterStatus, setLivePrinterStatus] = useState({
     generatedAt: "",
     printers: [],
@@ -954,8 +958,9 @@ export default function App() {
     setDraftMap({});
     setSavingMap({});
     setJobActionLoadingMap({});
-    setShopPaymentSettings({ autoPaymentEnabled: true, payPandaConfigured: false, bwPrice: 0, colorPrice: 0, loading: false });
+    setShopPaymentSettings({ autoPaymentEnabled: true, payPandaConfigured: false, payPandaAppId: "", payPandaApiBase: "", hasPayPandaSecret: false, bwPrice: 0, colorPrice: 0, loading: false });
     setPriceDraft({ bwPrice: "", colorPrice: "" });
+    setPayPandaDraft({ appId: "", appSecret: "", apiBase: "" });
     queueSnapshotReadyRef.current = false;
     notifiedPaymentJobIdsRef.current = new Set();
     alarmPrintedJobIdsRef.current = new Set();
@@ -1063,6 +1068,9 @@ export default function App() {
       setShopPaymentSettings({
         autoPaymentEnabled: Boolean(settings?.autoPaymentEnabled),
         payPandaConfigured: Boolean(settings?.payPandaConfigured),
+        payPandaAppId: String(settings?.payPandaAppId || ""),
+        payPandaApiBase: String(settings?.payPandaApiBase || ""),
+        hasPayPandaSecret: Boolean(settings?.hasPayPandaSecret),
         bwPrice: Number.isFinite(nextBwPrice) ? nextBwPrice : 0,
         colorPrice: Number.isFinite(nextColorPrice) ? nextColorPrice : 0,
         loading: false
@@ -1070,6 +1078,11 @@ export default function App() {
       setPriceDraft({
         bwPrice: Number.isFinite(nextBwPrice) ? String(nextBwPrice) : "",
         colorPrice: Number.isFinite(nextColorPrice) ? String(nextColorPrice) : ""
+      });
+      setPayPandaDraft({
+        appId: String(settings?.payPandaAppId || ""),
+        appSecret: "",
+        apiBase: String(settings?.payPandaApiBase || "")
       });
     } catch (err) {
       setShopPaymentSettings((current) => ({ ...current, loading: false }));
@@ -1084,6 +1097,9 @@ export default function App() {
       setShopPaymentSettings({
         autoPaymentEnabled: Boolean(settings?.autoPaymentEnabled),
         payPandaConfigured: Boolean(settings?.payPandaConfigured),
+        payPandaAppId: String(settings?.payPandaAppId || ""),
+        payPandaApiBase: String(settings?.payPandaApiBase || ""),
+        hasPayPandaSecret: Boolean(settings?.hasPayPandaSecret),
         bwPrice: Number(settings?.bwPrice ?? 0),
         colorPrice: Number(settings?.colorPrice ?? 0),
         loading: false
@@ -1091,6 +1107,11 @@ export default function App() {
       setPriceDraft({
         bwPrice: String(Number(settings?.bwPrice ?? 0)),
         colorPrice: String(Number(settings?.colorPrice ?? 0))
+      });
+      setPayPandaDraft({
+        appId: String(settings?.payPandaAppId || ""),
+        appSecret: "",
+        apiBase: String(settings?.payPandaApiBase || "")
       });
       await refresh();
       addToast(Boolean(settings?.autoPaymentEnabled) ? "Auto payment verification enabled" : "Manual payment approval enabled", "success");
@@ -1120,6 +1141,9 @@ export default function App() {
       setShopPaymentSettings({
         autoPaymentEnabled: Boolean(settings?.autoPaymentEnabled),
         payPandaConfigured: Boolean(settings?.payPandaConfigured),
+        payPandaAppId: String(settings?.payPandaAppId || ""),
+        payPandaApiBase: String(settings?.payPandaApiBase || ""),
+        hasPayPandaSecret: Boolean(settings?.hasPayPandaSecret),
         bwPrice: nextBwPrice,
         colorPrice: nextColorPrice,
         loading: false
@@ -1147,6 +1171,41 @@ export default function App() {
     } catch (err) {
       setShopPaymentSettings((current) => ({ ...current, loading: false }));
       addToast(err.message || "Failed to save pricing", "error");
+    }
+  };
+
+  const savePayPandaSettings = async () => {
+    try {
+      setShopPaymentSettings((current) => ({ ...current, loading: true }));
+      const payload = {
+        payPandaAppId: payPandaDraft.appId,
+        payPandaApiBase: payPandaDraft.apiBase,
+        autoPaymentEnabled: shopPaymentSettings.autoPaymentEnabled,
+        bwPrice: shopPaymentSettings.bwPrice,
+        colorPrice: shopPaymentSettings.colorPrice,
+        ...(payPandaDraft.appSecret.trim() ? { payPandaAppSecret: payPandaDraft.appSecret } : {})
+      };
+      const settings = await request("/api/shop/settings", "PATCH", payload, authTokenRef.current);
+      setShopPaymentSettings((current) => ({
+        ...current,
+        autoPaymentEnabled: Boolean(settings?.autoPaymentEnabled),
+        payPandaConfigured: Boolean(settings?.payPandaConfigured),
+        payPandaAppId: String(settings?.payPandaAppId || ""),
+        payPandaApiBase: String(settings?.payPandaApiBase || ""),
+        hasPayPandaSecret: Boolean(settings?.hasPayPandaSecret),
+        bwPrice: Number(settings?.bwPrice ?? current.bwPrice ?? 0),
+        colorPrice: Number(settings?.colorPrice ?? current.colorPrice ?? 0),
+        loading: false
+      }));
+      setPayPandaDraft({
+        appId: String(settings?.payPandaAppId || ""),
+        appSecret: "",
+        apiBase: String(settings?.payPandaApiBase || "")
+      });
+      addToast(Boolean(settings?.payPandaConfigured) ? "Pay-Panda settings saved" : "Pay-Panda settings saved, but credentials are incomplete", "success");
+    } catch (err) {
+      setShopPaymentSettings((current) => ({ ...current, loading: false }));
+      addToast(err.message || "Failed to save Pay-Panda settings", "error");
     }
   };
 
@@ -1856,7 +1915,7 @@ export default function App() {
                 <p className="mt-1 text-xs text-slate/60">
                   {shopPaymentSettings.payPandaConfigured
                     ? "When enabled, successful Pay-Panda payments move directly to Ready for Print."
-                    : "Pay-Panda keys are not configured on the backend, so uploads use UPI fallback."}
+                    : "Pay-Panda keys are not configured for this shop."}
                 </p>
               </div>
               <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate">
@@ -1868,6 +1927,55 @@ export default function App() {
                 />
                 {shopPaymentSettings.autoPaymentEnabled ? "On" : "Off"}
               </label>
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate/15 bg-white p-3 xl:col-span-1">
+            <p className="text-sm font-medium text-slate">Pay-Panda Credentials</p>
+            <p className="mt-1 text-xs text-slate/60">
+              Payments for this shop use this shop's own Pay-Panda app.
+            </p>
+            <div className="mt-3 space-y-3">
+              <label className="text-xs font-semibold text-slate">
+                App ID
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate/20 px-3 py-2 text-sm"
+                  value={payPandaDraft.appId}
+                  onChange={(event) => setPayPandaDraft((current) => ({ ...current, appId: event.target.value }))}
+                  placeholder="app_xxxxx"
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate">
+                App Secret
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate/20 px-3 py-2 text-sm"
+                  type="password"
+                  value={payPandaDraft.appSecret}
+                  onChange={(event) => setPayPandaDraft((current) => ({ ...current, appSecret: event.target.value }))}
+                  placeholder={shopPaymentSettings.hasPayPandaSecret ? "Saved - leave blank to keep" : "secret_xxxxx"}
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate">
+                API Base
+                <input
+                  className="mt-1 w-full rounded-lg border border-slate/20 px-3 py-2 text-sm"
+                  value={payPandaDraft.apiBase}
+                  onChange={(event) => setPayPandaDraft((current) => ({ ...current, apiBase: event.target.value }))}
+                  placeholder="https://git-pipeline.metatronhost.in/pay-panda/api"
+                />
+              </label>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${shopPaymentSettings.payPandaConfigured ? "bg-emerald-100 text-emerald-800" : "bg-red-50 text-red-700"}`}>
+                {shopPaymentSettings.payPandaConfigured ? "Configured" : "Not configured"}
+              </span>
+              <button
+                className="rounded-lg bg-slate px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                onClick={savePayPandaSettings}
+                disabled={shopPaymentSettings.loading}
+                type="button"
+              >
+                {shopPaymentSettings.loading ? "Saving..." : "Save Pay-Panda"}
+              </button>
             </div>
           </div>
           <div className="rounded-xl border border-slate/15 bg-white p-3 xl:col-span-1">
