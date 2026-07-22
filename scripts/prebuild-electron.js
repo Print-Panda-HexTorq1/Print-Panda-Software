@@ -3,7 +3,6 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const OUTPUT_DIR = path.resolve(__dirname, '..', 'release');
-const WIN_UNPACKED_DIR = path.join(OUTPUT_DIR, 'win-unpacked');
 
 function run(command, args) {
   return spawnSync(command, args, {
@@ -23,7 +22,7 @@ function stopLockedProcesses() {
     return;
   }
 
-  const escapedPath = WIN_UNPACKED_DIR.replace(/\\/g, '\\\\');
+  const escapedPath = OUTPUT_DIR.replace(/\\/g, '\\\\');
   const psScript = [
     "$ErrorActionPreference = 'SilentlyContinue'",
     `$target = '${escapedPath}\\\\*'`,
@@ -39,10 +38,19 @@ function stopLockedProcesses() {
 function clearOutputWithRetry(maxAttempts = 6) {
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      fs.rmSync(WIN_UNPACKED_DIR, { recursive: true, force: true });
+      fs.rmSync(OUTPUT_DIR, { recursive: true, force: true });
       return;
     } catch (error) {
       if (attempt === maxAttempts) {
+        const psScript = [
+          "$ErrorActionPreference = 'Stop'",
+          `$target = '${OUTPUT_DIR.replace(/'/g, "''")}'`,
+          "if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }",
+        ].join('\n');
+        const result = run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript]);
+        if (result.status === 0) {
+          return;
+        }
         throw error;
       }
       const retriable = error && (error.code === 'EPERM' || error.code === 'EBUSY');

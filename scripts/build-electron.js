@@ -7,17 +7,19 @@ const electronBuilderCli = require.resolve('electron-builder/out/cli/cli.js', {
 });
 
 const incomingArgs = process.argv.slice(2);
-const prebuild = spawnSync(process.execPath, [prebuildScript], {
-  stdio: 'inherit',
-  windowsHide: true,
-});
-
 const finalArgs = [...incomingArgs];
 
-if (prebuild.status !== 0) {
-  const fallbackOutput = `release/fallback-${Date.now()}`;
-  console.warn(`Prebuild cleanup failed. Using fallback output directory: ${fallbackOutput}`);
-  finalArgs.push(`--config.directories.output=${fallbackOutput}`);
+if (process.env.PRINT_PANDA_SKIP_PREBUILD_CLEAN !== '1') {
+  const prebuild = spawnSync(process.execPath, [prebuildScript], {
+    stdio: 'inherit',
+    windowsHide: true,
+  });
+
+  if (prebuild.status !== 0) {
+    const fallbackOutput = `release/fallback-${Date.now()}`;
+    console.warn(`Prebuild cleanup failed. Using fallback output directory: ${fallbackOutput}`);
+    finalArgs.push(`--config.directories.output=${fallbackOutput}`);
+  }
 }
 
 const build = spawnSync(process.execPath, [electronBuilderCli, ...finalArgs], {

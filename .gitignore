@@ -10,6 +10,7 @@ pnpm-debug.log*
 
 dist/
 release/
+release - Copy/
 build/
 out/
 coverage/

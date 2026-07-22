@@ -18,7 +18,7 @@
     "build:electron": "npm run build:web && node scripts/build-electron.js",
     "build:electron:ia32": "node scripts/build-electron.js --win --ia32",
     "build:electron:x64": "node scripts/build-electron.js --win --x64",
-    "build:electron:all": "node scripts/build-electron.js --win --ia32 --x64",
+    "build:electron:all": "npm run clean:electron-output && cross-env PRINT_PANDA_SKIP_PREBUILD_CLEAN=1 node scripts/build-electron.js --win --x64 && cross-env PRINT_PANDA_SKIP_PREBUILD_CLEAN=1 node scripts/build-electron.js --win --ia32",
     "clean:electron-output": "node scripts/prebuild-electron.js"
   },
   "dependencies": {
@@ -70,13 +70,7 @@
     "asar": true,
     "win": {
       "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64",
-            "ia32"
-          ]
-        }
+        "nsis"
       ],
       "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
     },
