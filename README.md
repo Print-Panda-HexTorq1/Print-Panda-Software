@@ -23,9 +23,13 @@ npm run dev
 
 ```bash
 npm run build
+npm run build:win:x32
+npm run build:win:x64
 npm run build:win7
 npm run build:win:all
 ```
+
+`build:win:x32` and `build:win7` both create the 32-bit Windows installer. `build:win:all` creates both x64 and x32 installers with the architecture in the filename.
 
 ## Structure
 

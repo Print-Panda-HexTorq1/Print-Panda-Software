@@ -11,10 +11,13 @@
     "build:web": "vite build",
     "build": "npm run build:electron",
     "build:win7": "npm run build:web && npm run build:electron:ia32",
+    "build:win:x32": "npm run build:web && npm run build:electron:ia32",
+    "build:win:x64": "npm run build:web && npm run build:electron:x64",
     "build:win:all": "npm run build:web && npm run build:electron:all",
     "start": "cross-env NODE_ENV=production electron .",
     "build:electron": "npm run build:web && node scripts/build-electron.js",
     "build:electron:ia32": "node scripts/build-electron.js --win --ia32",
+    "build:electron:x64": "node scripts/build-electron.js --win --x64",
     "build:electron:all": "node scripts/build-electron.js --win --ia32 --x64",
     "clean:electron-output": "node scripts/prebuild-electron.js"
   },
@@ -67,7 +70,13 @@
     "asar": true,
     "win": {
       "target": [
-        "nsis"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "ia32"
+          ]
+        }
       ],
       "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
     },
