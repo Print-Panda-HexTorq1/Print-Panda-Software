@@ -11,6 +11,9 @@ pnpm-debug.log*
 dist/
 release/
 release - Copy/
+.release-stash/
+.release-build/
+.electron-release-fallback/
 build/
 out/
 coverage/

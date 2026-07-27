@@ -142,6 +142,7 @@ const LOCAL_FILE_RETENTION_MINUTES = Math.max(
 	1,
 	Number(process.env.LOCAL_FILE_RETENTION_MINUTES || process.env.RETENTION_MINUTES || 5)
 );
+const PRINT_DONE_NEXT_ACTIONS = new Set(["continue", "manual", "timer"]);
 
 const PDF_EXTENSIONS = new Set([".pdf"]);
 const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff"]);
@@ -360,6 +361,11 @@ async function initializeConfigStore() {
 			color: {}
 		},
 		autoProcess: true,
+		printDoneAlarmEnabled: true,
+		printDoneAlarmSoundPath: "",
+		printDoneNextAction: "continue",
+		printDoneCooldownSeconds: 10,
+		autoPrintHold: null,
 		pollIntervalMs: 3000,
 		downloadedJobPaths: {},
 		localJobHistory: {},
@@ -394,6 +400,71 @@ async function initializeConfigStore() {
 
 function sleep(ms) {
 	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function normalizePrintDoneNextAction(value) {
+	const action = String(value || "continue").trim().toLowerCase();
+	return PRINT_DONE_NEXT_ACTIONS.has(action) ? action : "continue";
+}
+
+function normalizePrintDoneCooldownSeconds(value) {
+	const seconds = Number(value);
+	if (!Number.isFinite(seconds)) {
+		return 10;
+	}
+	return Math.min(3600, Math.max(1, Math.floor(seconds)));
+}
+
+function getActiveAutoPrintHold() {
+	const hold = configStore?.get("autoPrintHold");
+	if (!hold || typeof hold !== "object" || !hold.active) {
+		return null;
+	}
+
+	const action = normalizePrintDoneNextAction(hold.action);
+	if (action === "timer") {
+		const resumeAtMs = new Date(hold.resumeAt || "").getTime();
+		if (Number.isFinite(resumeAtMs) && resumeAtMs <= Date.now()) {
+			configStore.set("autoPrintHold", null);
+			autoProcessorWakeRequested = true;
+			return null;
+		}
+	}
+
+	return {
+		...hold,
+		action
+	};
+}
+
+function setPrintDoneAutoHold(job) {
+	const config = configStore.store || {};
+	const action = normalizePrintDoneNextAction(config.printDoneNextAction);
+	if (action === "continue") {
+		configStore.set("autoPrintHold", null);
+		return null;
+	}
+
+	const cooldownSeconds = normalizePrintDoneCooldownSeconds(config.printDoneCooldownSeconds);
+	const now = new Date();
+	const hold = {
+		active: true,
+		action,
+		jobId: Number(job?.id) || null,
+		queueToken: job?.queue_token || null,
+		fileName: job?.original_name || "",
+		createdAt: now.toISOString(),
+		resumeAt: action === "timer" ? new Date(now.getTime() + cooldownSeconds * 1000).toISOString() : null,
+		cooldownSeconds
+	};
+	configStore.set("autoPrintHold", hold);
+	return hold;
+}
+
+function resumeAutoPrintAfterAlarm() {
+	configStore.set("autoPrintHold", null);
+	autoProcessorWakeRequested = true;
+	return { ok: true };
 }
 
 async function waitForNextAutoCycle(intervalMs) {
@@ -965,6 +1036,24 @@ function sanitizeConfiguredPrinters(config) {
 	const normalizedApiBase = normalizeApiBaseUrl(rawApiBase);
 	if (rawApiBase !== normalizedApiBase) {
 		next.apiBase = normalizedApiBase;
+		changed = true;
+	}
+	const normalizedPrintDoneAction = normalizePrintDoneNextAction(next.printDoneNextAction);
+	if (next.printDoneNextAction !== normalizedPrintDoneAction) {
+		next.printDoneNextAction = normalizedPrintDoneAction;
+		changed = true;
+	}
+	const normalizedCooldownSeconds = normalizePrintDoneCooldownSeconds(next.printDoneCooldownSeconds);
+	if (next.printDoneCooldownSeconds !== normalizedCooldownSeconds) {
+		next.printDoneCooldownSeconds = normalizedCooldownSeconds;
+		changed = true;
+	}
+	if (typeof next.printDoneAlarmEnabled !== "boolean") {
+		next.printDoneAlarmEnabled = next.printDoneAlarmEnabled !== false;
+		changed = true;
+	}
+	if (typeof next.printDoneAlarmSoundPath !== "string") {
+		next.printDoneAlarmSoundPath = String(next.printDoneAlarmSoundPath || "");
 		changed = true;
 	}
 
@@ -1738,6 +1827,16 @@ async function processOneApprovedJob() {
 		return;
 	}
 
+	const activeHold = getActiveAutoPrintHold();
+	if (activeHold) {
+		flowLog("auto.cycle.skip.print-done-hold", {
+			action: activeHold.action,
+			jobId: activeHold.jobId || null,
+			resumeAt: activeHold.resumeAt || null
+		});
+		return;
+	}
+
 	const approvalQueue = queues.approvalQueue || [];
 	if (!approvalQueue.length) {
 		flowLog("auto.cycle.skip.no-ready-jobs");
@@ -1753,6 +1852,10 @@ async function processOneApprovedJob() {
 
 	const sanitizedConfig = sanitizeConfiguredPrinters(configStore.store);
 	for (const job of approvalQueue) {
+		if (getActiveAutoPrintHold()) {
+			flowLog("auto.job.skip.print-done-hold", { jobId: job.id });
+			break;
+		}
 		const jobKey = toJobKey(job.id);
 		if (activeAutoJobIds.has(jobKey) || cancelRequestedJobIds.has(jobKey)) {
 			flowLog("auto.job.skip.already-active-or-cancelled", { jobId: job.id });
@@ -1851,6 +1954,7 @@ async function processJobById(jobId, options = {}) {
 				assertPrintNotCancelled(nextJob.id);
 				const completedViaAssociation = await request(`/api/jobs/${nextJob.id}/complete-print`, "POST");
 				upsertLocalJobHistoryEntries([completedViaAssociation?.job].filter(Boolean));
+				setPrintDoneAutoHold(completedViaAssociation?.job || nextJob);
 				flowLog("job.state.complete-print.sent", { jobId: nextJob.id, via: "windows-association" });
 				return;
 			}
@@ -1961,6 +2065,7 @@ async function processJobById(jobId, options = {}) {
 		assertPrintNotCancelled(nextJob.id);
 		const completed = await request(`/api/jobs/${nextJob.id}/complete-print`, "POST");
 		upsertLocalJobHistoryEntries([completed?.job].filter(Boolean));
+		setPrintDoneAutoHold(completed?.job || nextJob);
 		flowLog("job.state.complete-print.sent", { jobId: nextJob.id });
 	} catch (error) {
 		const cancelled = isPrintCancelError(error) || cancelRequestedJobIds.has(toJobKey(nextJob.id));
@@ -2085,6 +2190,13 @@ ipcMain.handle("save-printer-config", (_, nextConfig) => {
 		colorPrinter: nextColorPrinters[0] || "",
 		developerRoutingEnabled: Boolean(safeInput?.developerRoutingEnabled),
 		pageRoutingRules: safeInput?.pageRoutingRules || { bw: {}, color: {} },
+		printDoneAlarmEnabled: safeInput?.printDoneAlarmEnabled !== false,
+		printDoneAlarmSoundPath: String(safeInput?.printDoneAlarmSoundPath || ""),
+		printDoneNextAction: normalizePrintDoneNextAction(safeInput?.printDoneNextAction),
+		printDoneCooldownSeconds: normalizePrintDoneCooldownSeconds(safeInput?.printDoneCooldownSeconds),
+		autoPrintHold: normalizePrintDoneNextAction(safeInput?.printDoneNextAction) === "continue"
+			? null
+			: (configStore.get("autoPrintHold") || null),
 		pollIntervalMs: Number(safeInput?.pollIntervalMs || configStore.get("pollIntervalMs") || 3000)
 	};
 	configStore.set(merged);
@@ -2093,9 +2205,16 @@ ipcMain.handle("save-printer-config", (_, nextConfig) => {
 		bwPrinters: merged.bwPrinters || [],
 		colorPrinters: merged.colorPrinters || [],
 		developerRoutingEnabled: Boolean(merged.developerRoutingEnabled),
+		printDoneNextAction: merged.printDoneNextAction,
+		printDoneCooldownSeconds: merged.printDoneCooldownSeconds,
 		pollIntervalMs: merged.pollIntervalMs
 	});
 	return sanitizeConfiguredPrinters(configStore.store);
+});
+
+ipcMain.handle("resume-auto-print-after-alarm", () => {
+	flowLog("auto.print-done-hold.resume");
+	return resumeAutoPrintAfterAlarm();
 });
 
 ipcMain.handle("api-request", async (_, payload = {}) => {

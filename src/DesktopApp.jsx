@@ -38,6 +38,21 @@ const DEFAULT_PANEL_EXPANDED = {
   queueList: true
 };
 
+const PRINT_DONE_NEXT_ACTIONS = new Set(["continue", "manual", "timer"]);
+
+function normalizePrintDoneNextAction(value) {
+  const action = String(value || "continue").trim().toLowerCase();
+  return PRINT_DONE_NEXT_ACTIONS.has(action) ? action : "continue";
+}
+
+function normalizePrintDoneCooldownSeconds(value) {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds)) {
+    return 10;
+  }
+  return Math.min(3600, Math.max(1, Math.floor(seconds)));
+}
+
 function formatQueueTokenDisplay(queueToken, jobId) {
   const raw = String(queueToken || "").trim();
   if (!raw) {
@@ -193,6 +208,8 @@ function normalizePrinterConfigShape(rawConfig) {
     autoProcess: source.autoProcess !== false,
     printDoneAlarmEnabled: source.printDoneAlarmEnabled !== false,
     printDoneAlarmSoundPath: String(source.printDoneAlarmSoundPath || ""),
+    printDoneNextAction: normalizePrintDoneNextAction(source.printDoneNextAction),
+    printDoneCooldownSeconds: normalizePrintDoneCooldownSeconds(source.printDoneCooldownSeconds),
     pollIntervalMs: Number(source.pollIntervalMs || 3000)
   };
 }
@@ -897,6 +914,8 @@ export default function App() {
     autoProcess: true,
     printDoneAlarmEnabled: true,
     printDoneAlarmSoundPath: "",
+    printDoneNextAction: "continue",
+    printDoneCooldownSeconds: 10,
     pollIntervalMs: 3000
   });
   const [shopPaymentSettings, setShopPaymentSettings] = useState({
@@ -921,6 +940,7 @@ export default function App() {
   });
   const [jobActionLoadingMap, setJobActionLoadingMap] = useState({});
   const [configOverlay, setConfigOverlay] = useState({ active: false, message: "" });
+  const [printDonePrompt, setPrintDonePrompt] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [toasts, setToasts] = useState([]);
   const [previewMap, setPreviewMap] = useState({});
@@ -1510,6 +1530,16 @@ export default function App() {
     await playDefaultPrintDoneAlarm();
   };
 
+  const resumeAutoPrintAfterAlarm = async (source = "manual") => {
+    try {
+      await window.pandaDesktop?.resumeAutoPrintAfterAlarm?.();
+      setPrintDonePrompt(null);
+      addToast(source === "timer" ? "Cooldown finished. Auto-print resumed." : "Auto-print resumed.", "success");
+    } catch (err) {
+      addToast(err.message || "Failed to resume auto-print", "error");
+    }
+  };
+
   useEffect(() => {
     const paidJobs = [
       ...(queues.verificationQueue || []),
@@ -1543,8 +1573,45 @@ export default function App() {
       const token = formatQueueTokenDisplay(job.queue_token, job.id);
       addToast(`Print finished for ${token}`, "success");
       playPrintDoneAlarm().catch((err) => addToast(err.message || "Alarm sound failed", "error"));
+      const nextAction = normalizePrintDoneNextAction(config.printDoneNextAction);
+      if (nextAction !== "continue") {
+        const cooldownSeconds = normalizePrintDoneCooldownSeconds(config.printDoneCooldownSeconds);
+        setPrintDonePrompt({
+          jobId: job.id,
+          token,
+          fileName: job.original_name || job.file_name || "Printed document",
+          action: nextAction,
+          cooldownSeconds,
+          remainingSeconds: cooldownSeconds,
+          startedAt: Date.now()
+        });
+      }
     });
-  }, [queues.verificationQueue, queues.approvalQueue, queues.printedQueue, config.printDoneAlarmEnabled, config.printDoneAlarmSoundPath]);
+  }, [queues.verificationQueue, queues.approvalQueue, queues.printedQueue, config.printDoneAlarmEnabled, config.printDoneAlarmSoundPath, config.printDoneNextAction, config.printDoneCooldownSeconds]);
+
+  useEffect(() => {
+    if (!printDonePrompt || printDonePrompt.action !== "timer") {
+      return undefined;
+    }
+
+    const timer = setInterval(() => {
+      const elapsedSeconds = Math.floor((Date.now() - printDonePrompt.startedAt) / 1000);
+      const remainingSeconds = Math.max(0, printDonePrompt.cooldownSeconds - elapsedSeconds);
+      if (remainingSeconds <= 0) {
+        clearInterval(timer);
+        resumeAutoPrintAfterAlarm("timer");
+        return;
+      }
+      setPrintDonePrompt((current) => {
+        if (!current || current.action !== "timer") {
+          return current;
+        }
+        return { ...current, remainingSeconds };
+      });
+    }, 250);
+
+    return () => clearInterval(timer);
+  }, [printDonePrompt]);
 
   const saveConfig = async () => {
     await runWithConfigOverlay("Saving printer configuration...", async () => {
@@ -2137,6 +2204,38 @@ export default function App() {
                 Use Default
               </button>
             </div>
+            <div className="mt-4 space-y-2">
+              <p className="text-xs font-semibold text-slate">After alarm</p>
+              {[
+                { value: "continue", label: "Play sound and continue auto-print" },
+                { value: "manual", label: "Play sound and wait for operator" },
+                { value: "timer", label: "Play sound, wait timer, then continue" }
+              ].map((option) => (
+                <label key={option.value} className="flex items-center gap-2 text-xs text-slate">
+                  <input
+                    type="radio"
+                    name="printDoneNextAction"
+                    checked={normalizePrintDoneNextAction(config.printDoneNextAction) === option.value}
+                    onChange={() => setConfig((current) => ({ ...current, printDoneNextAction: option.value }))}
+                  />
+                  {option.label}
+                </label>
+              ))}
+              {normalizePrintDoneNextAction(config.printDoneNextAction) === "timer" && (
+                <label className="block text-xs font-semibold text-slate">
+                  Cooldown seconds
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate/20 px-3 py-2 text-sm"
+                    type="number"
+                    min="1"
+                    max="3600"
+                    step="1"
+                    value={config.printDoneCooldownSeconds || 10}
+                    onChange={(event) => setConfig((current) => ({ ...current, printDoneCooldownSeconds: normalizePrintDoneCooldownSeconds(event.target.value) }))}
+                  />
+                </label>
+              )}
+            </div>
           </div>
           <div className="rounded-xl border border-slate/15 bg-white p-3 md:row-span-2">
             <p className="text-sm font-medium text-slate">B/W Printers</p>
@@ -2516,6 +2615,53 @@ export default function App() {
       </div>
         )}
       </section>
+
+      {printDonePrompt && (
+        <div className="fixed inset-0 z-[85] flex items-center justify-center bg-slate/55 px-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-slate/15 bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate/50">Print completed</p>
+                <h2 className="mt-1 text-xl font-bold text-slate">{printDonePrompt.token}</h2>
+                <p className="mt-1 truncate text-sm text-slate/70">{printDonePrompt.fileName}</p>
+              </div>
+              <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">Done</span>
+            </div>
+
+            {printDonePrompt.action === "timer" ? (
+              <div className="mt-5 rounded-xl bg-mist p-4 text-center">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate/50">Next print starts in</p>
+                <p className="mt-1 font-display text-5xl font-bold text-slate">{printDonePrompt.remainingSeconds}s</p>
+                <p className="mt-2 text-xs text-slate/60">Remove the paper now. Auto-print will continue when the timer ends.</p>
+              </div>
+            ) : (
+              <div className="mt-5 rounded-xl bg-mist p-4">
+                <p className="text-sm font-semibold text-slate">Auto-print is paused.</p>
+                <p className="mt-1 text-xs text-slate/60">Remove the paper, then allow the next automatic print.</p>
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              {printDonePrompt.action === "timer" && (
+                <button
+                  className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate ring-1 ring-slate/15"
+                  onClick={() => setPrintDonePrompt(null)}
+                  type="button"
+                >
+                  Hide Popup
+                </button>
+              )}
+              <button
+                className="rounded-lg bg-slate px-4 py-2 text-sm font-semibold text-white"
+                onClick={() => resumeAutoPrintAfterAlarm("manual")}
+                type="button"
+              >
+                Print Next Now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {configOverlay.active && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate/40 backdrop-blur-[1px]">

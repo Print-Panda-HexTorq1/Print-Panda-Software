@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld("pandaDesktop", {
   getJobPreviewContent: (jobId) => ipcRenderer.invoke("get-job-preview-content", jobId),
   apiRequest: (payload) => ipcRenderer.invoke("api-request", payload),
   selectAlarmSound: () => ipcRenderer.invoke("select-alarm-sound"),
+  resumeAutoPrintAfterAlarm: () => ipcRenderer.invoke("resume-auto-print-after-alarm"),
   authLogin: (username, password) => ipcRenderer.invoke("auth-login", { username, password }),
   authLogout: () => ipcRenderer.invoke("auth-logout"),
   authGetState: () => ipcRenderer.invoke("auth-get-state"),
